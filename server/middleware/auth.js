@@ -30,6 +30,27 @@ export const authenticate = (req, res, next) => {
 };
 
 /**
+ * Optional authentication middleware for public endpoints that enrich or gate
+ * fields when a valid JWT is present, without blocking anonymous/expired tokens.
+ */
+export const optionalAuthenticate = (req, res, next) => {
+  const token = req.headers.authorization?.split(" ")[1];
+
+  if (!token) {
+    return next();
+  }
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = decoded;
+  } catch (error) {
+    req.user = undefined;
+  }
+
+  return next();
+};
+
+/**
  * Middleware to restrict access based on user role.
  * Works with your ProtectedRoute logic in App.jsx.
  */

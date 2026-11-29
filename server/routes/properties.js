@@ -1,6 +1,7 @@
 import express from "express";
 import * as propertyController from "../controllers/propertyController.js";
-import { authenticate, authorize } from "../middleware/auth.js";
+import { authenticate, authorize, optionalAuthenticate } from "../middleware/auth.js";
+import { validateObjectId } from "../middleware/validateObjectId.js";
 
 const router = express.Router();
 
@@ -10,14 +11,29 @@ router.get("/", propertyController.getAllProperties);
 // Home route
 router.get("/home", propertyController.getAllProperties);
   
-// 2. Specific route for Owner's listings (MUST be above /:id)
+// 2. Specific routes for Owner's listings & stats (MUST be above /:id)
 router.get("/my-listings", authenticate, propertyController.getMyProperties);
+router.get(
+  "/owner/stats",
+  authenticate,
+  authorize(["owner", "admin"]),
+  propertyController.getOwnerStats
+);
+
+// Update property availability status without resetting approval
+router.patch(
+  "/:id/availability",
+  authenticate,
+  authorize(["owner", "admin"]),
+  validateObjectId("id"),
+  propertyController.updatePropertyAvailability
+);
 
 // Update property
-router.put("/:id", authenticate, propertyController.updateProperty);
+router.put("/:id", authenticate, validateObjectId("id"), propertyController.updateProperty);
 
 // 3. Get single property by ID
-router.get("/:id", propertyController.getPropertyById);
+router.get("/:id", optionalAuthenticate, validateObjectId("id"), propertyController.getPropertyById);
 
 // 4. Protected route to add properties
 router.post(
@@ -28,6 +44,6 @@ router.post(
 );
 
 // 5. Delete property (Includes Supabase cleanup)
-router.delete("/:id", authenticate, propertyController.deleteProperty);
+router.delete("/:id", authenticate, validateObjectId("id"), propertyController.deleteProperty);
 
 export default router;

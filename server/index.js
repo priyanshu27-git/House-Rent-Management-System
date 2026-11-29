@@ -8,6 +8,7 @@ import dotenv from "dotenv";
 import authRoutes from "./routes/auth.js";
 import propertyRoutes from "./routes/properties.js";
 import inquiryRoutes from "./routes/inquiries.js";
+import visitRoutes from "./routes/visits.js";
 import favoriteRoutes from "./routes/favourite.js";
 import adminRoutes from "./routes/admin.js";
 import complaintRoutes from "./routes/complaints.js";
@@ -50,6 +51,7 @@ async function startServer() {
   app.use("/api/auth", authRoutes);
   app.use("/api/properties", propertyRoutes);
   app.use("/api/inquiries", inquiryRoutes);
+  app.use("/api/visits", visitRoutes);
   app.use("/api/favorites", favoriteRoutes);
   app.use("/api/admin", adminRoutes);
   app.use("/api/complaints", complaintRoutes);

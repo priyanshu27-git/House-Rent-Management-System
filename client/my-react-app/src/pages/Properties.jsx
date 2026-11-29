@@ -13,13 +13,24 @@ const Properties = () => {
     minPrice: searchParams.get("minPrice") || "",
     maxPrice: searchParams.get("maxPrice") || "",
     type: searchParams.get("type") || "",
+    tenantPreference: searchParams.get("tenantPreference") || "",
+    furnishing: searchParams.get("furnishing") || "",
   });
 
-  const fetchProperties = useCallback( async (filtersToApply) => {
+  const fetchProperties = useCallback(async (filtersToApply) => {
     setLoading(true);
     try {
-      const params = new URLSearchParams(filtersToApply);
-      const res = await API.get(`/api/properties?${params.toString()}`);
+      const params = new URLSearchParams();
+      Object.entries(filtersToApply || {}).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && String(value).trim() !== "") {
+          params.set(key, String(value).trim());
+        }
+      });
+
+      const queryString = params.toString();
+      const res = await API.get(
+        queryString ? `/api/properties?${queryString}` : "/api/properties"
+      );
       setProperties(res.data);
     } catch (err) {
       console.error(err);
@@ -29,17 +40,18 @@ const Properties = () => {
   }, []);
 
   useEffect(() => {
-  const urlFilters = {
-    location: searchParams.get("location") || "",
-    minPrice: searchParams.get("minPrice") || "",
-    maxPrice: searchParams.get("maxPrice") || "",
-    type: searchParams.get("type") || "",
-  };
+    const urlFilters = {
+      location: searchParams.get("location") || "",
+      minPrice: searchParams.get("minPrice") || "",
+      maxPrice: searchParams.get("maxPrice") || "",
+      type: searchParams.get("type") || "",
+      tenantPreference: searchParams.get("tenantPreference") || "",
+      furnishing: searchParams.get("furnishing") || "",
+    };
 
-  setFilters(urlFilters);
-  fetchProperties(urlFilters);
-
-}, [searchParams, fetchProperties]);
+    setFilters(urlFilters);
+    fetchProperties(urlFilters);
+  }, [searchParams, fetchProperties]);
 
 
 
@@ -79,7 +91,7 @@ const Properties = () => {
             
             {/* Search Button */}
             <button 
-              onClick={fetchProperties}
+              onClick={() => fetchProperties(filters)}
               className="w-full md:w-auto bg-brand-600 hover:bg-brand-700 text-white px-10 py-4 rounded-2xl font-bold transition-all shadow-lg shadow-brand-100 flex items-center justify-center gap-2"
             >
               <Search className="w-5 h-5" /> Find Homes
@@ -87,7 +99,7 @@ const Properties = () => {
           </div>
 
           {/* Advanced Filters Row */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t border-neutral-100">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 pt-4 border-t border-neutral-100">
             <div className="space-y-1">
               <label className="text-[10px] uppercase font-black text-neutral-400 ml-2">Property Type</label>
               <select 
@@ -99,7 +111,38 @@ const Properties = () => {
                 <option value="">All Types</option>
                 <option value="Apartment">Apartment</option>
                 <option value="House">House</option>
+                <option value="Villa">Villa</option>
                 <option value="Studio">Studio</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[10px] uppercase font-black text-neutral-400 ml-2">Tenant Preference</label>
+              <select 
+                name="tenantPreference" 
+                value={filters.tenantPreference} 
+                onChange={handleFilterChange}
+                className="w-full p-3 bg-neutral-50 border border-neutral-200 rounded-xl text-sm outline-none focus:border-brand-500"
+              >
+                <option value="">All Preferences</option>
+                <option value="family">Family</option>
+                <option value="bachelor">Bachelor</option>
+                <option value="any">Any</option>
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[10px] uppercase font-black text-neutral-400 ml-2">Furnishing</label>
+              <select 
+                name="furnishing" 
+                value={filters.furnishing} 
+                onChange={handleFilterChange}
+                className="w-full p-3 bg-neutral-50 border border-neutral-200 rounded-xl text-sm outline-none focus:border-brand-500"
+              >
+                <option value="">All Furnishing</option>
+                <option value="unfurnished">Unfurnished</option>
+                <option value="semi-furnished">Semi-Furnished</option>
+                <option value="furnished">Furnished</option>
               </select>
             </div>
 
@@ -135,6 +178,8 @@ const Properties = () => {
                     minPrice: "",
                     maxPrice: "",
                     type: "",
+                    tenantPreference: "",
+                    furnishing: "",
                   };
                   // Re-fetch after clearing
                   setFilters(emptyFilters);

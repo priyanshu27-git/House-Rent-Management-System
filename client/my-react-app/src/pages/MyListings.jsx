@@ -16,6 +16,7 @@ import {
 const MyListings = () => {
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [togglingIds, setTogglingIds] = useState({});
 
   useEffect(() => {
     fetchMyListings();
@@ -31,6 +32,59 @@ const MyListings = () => {
       console.error("Failed to fetch listings", err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleToggleAvailability = async (e, prop) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (togglingIds[prop._id]) return;
+
+    const previousStatus = prop.availabilityStatus || "available";
+    const nextStatus = previousStatus === "rented" ? "available" : "rented";
+
+    setTogglingIds((prev) => ({ ...prev, [prop._id]: true }));
+    setListings((prev) =>
+      prev.map((item) =>
+        item._id === prop._id
+          ? { ...item, availabilityStatus: nextStatus }
+          : item
+      )
+    );
+
+    try {
+      const res = await API.patch(
+        `/api/properties/${prop._id}/availability`,
+        { availabilityStatus: nextStatus },
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        }
+      );
+
+      if (res.data?.property?.availabilityStatus) {
+        setListings((prev) =>
+          prev.map((item) =>
+            item._id === prop._id
+              ? {
+                  ...item,
+                  availabilityStatus: res.data.property.availabilityStatus,
+                }
+              : item
+          )
+        );
+      }
+    } catch (err) {
+      setListings((prev) =>
+        prev.map((item) =>
+          item._id === prop._id
+            ? { ...item, availabilityStatus: previousStatus }
+            : item
+        )
+      );
+      alert(err.response?.data?.message || "Failed to update availability status");
+    } finally {
+      setTogglingIds((prev) => ({ ...prev, [prop._id]: false }));
     }
   };
 
@@ -142,23 +196,72 @@ const MyListings = () => {
                 </div>
               </Link>
 
-                    {/* Separate Edit and Delete actions */}
-              <div className="flex items-center gap-4">
-                <Link
-                  to={`/edit-property/${prop._id}`}
-                  className="p-2.5 text-neutral-400 hover:text-yellow-600 hover:bg-yellow-50 rounded-xl transition-all"
-                  title="Edit Listing"
-                >
-                  <Edit className="w-5 h-5" />
-                </Link>
+              {/* Status pills & separate Edit/Delete actions (strictly outside Link) */}
+              <div className="px-6 pb-5 pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                      prop.isApproved
+                        ? "bg-green-50 text-green-700 border border-green-200"
+                        : "bg-amber-50 text-amber-700 border border-amber-200"
+                    }`}
+                  >
+                    {prop.isApproved ? (
+                      <CheckCircle className="w-3.5 h-3.5" />
+                    ) : (
+                      <Clock className="w-3.5 h-3.5" />
+                    )}
+                    {prop.isApproved ? "Approved" : "Pending Approval"}
+                  </span>
 
-                <button
-                  onClick={(e) => handleDelete(e, prop._id)}
-                  className="p-2.5 text-neutral-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
-                  title="Delete Listing"
-                >
-                  <Trash2 className="w-5 h-5" />
-                </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(togglingIds[prop._id])}
+                    onClick={(e) => handleToggleAvailability(e, prop)}
+                    title={
+                      prop.availabilityStatus === "rented"
+                        ? "Mark as Available"
+                        : "Mark as Rented"
+                    }
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                      prop.availabilityStatus === "rented"
+                        ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
+                        : "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                    }`}
+                  >
+                    {togglingIds[prop._id] ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          prop.availabilityStatus === "rented"
+                            ? "bg-amber-500"
+                            : "bg-emerald-500"
+                        }`}
+                      />
+                    )}
+                    {prop.availabilityStatus === "rented" ? "Rented" : "Available"}
+                  </button>
+                </div>
+
+                {/* Separate Edit and Delete actions */}
+                <div className="flex items-center gap-2">
+                  <Link
+                    to={`/edit-property/${prop._id}`}
+                    className="p-2.5 text-neutral-400 hover:text-yellow-600 hover:bg-yellow-50 rounded-xl transition-all"
+                    title="Edit Listing"
+                  >
+                    <Edit className="w-5 h-5" />
+                  </Link>
+
+                  <button
+                    onClick={(e) => handleDelete(e, prop._id)}
+                    className="p-2.5 text-neutral-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
+                    title="Delete Listing"
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
               
             </div>

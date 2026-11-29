@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import API from "../api";
 import { createClient } from "@supabase/supabase-js";
-import { Upload, X, Plus, Loader2, MapPin, DollarSign, Home, FileText } from "lucide-react";
+import { Upload, X, Plus, Loader2, MapPin, DollarSign, Home, FileText, BedDouble, Bath, Sofa, Users } from "lucide-react";
 
 const supabaseUrl = "https://dptpdxyktnsoytwcwmqw.supabase.co";
 const supabaseKey = "YOUR_EXISTING_SUPABASE_ANON_KEY";
@@ -24,6 +24,10 @@ const AddProperty = () => {
     price: "",
     location: "",
     propertyType: "Apartment",
+    bedrooms: 1,
+    bathrooms: 1,
+    furnishing: "unfurnished",
+    tenantPreference: "any",
   });
 
   const [existingImages, setExistingImages] = useState([]);
@@ -36,7 +40,11 @@ const AddProperty = () => {
 
     const fetchProperty = async () => {
       try {
-        const res = await API.get(`/api/properties/${id}`);
+        const token = localStorage.getItem("token");
+        const config = token
+          ? { headers: { Authorization: `Bearer ${token}` } }
+          : {};
+        const res = await API.get(`/api/properties/${id}`, config);
 
         const property = res.data;
 
@@ -46,6 +54,10 @@ const AddProperty = () => {
           price: property.price || "",
           location: property.location || "",
           propertyType: property.propertyType || "Apartment",
+          bedrooms: property.bedrooms ?? 1,
+          bathrooms: property.bathrooms ?? 1,
+          furnishing: property.furnishing || "unfurnished",
+          tenantPreference: property.tenantPreference || "any",
         });
 
         setExistingImages(property.images || []);
@@ -152,6 +164,10 @@ const AddProperty = () => {
 
       const finalData = {
         ...formData,
+        bedrooms: Number(formData.bedrooms),
+        bathrooms: Number(formData.bathrooms),
+        furnishing: formData.furnishing,
+        tenantPreference: formData.tenantPreference,
         images: [...existingImages, ...uploadedUrls],
       };
 
@@ -281,6 +297,82 @@ const AddProperty = () => {
                   setFormData({ ...formData, location: e.target.value })
                 }
               />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                <BedDouble className="w-4 h-4 text-brand-600" />
+                Bedrooms
+              </label>
+
+              <input
+                type="number"
+                required
+                min="0"
+                max="20"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-brand-500 outline-none transition-all"
+                value={formData.bedrooms}
+                onChange={(e) =>
+                  setFormData({ ...formData, bedrooms: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                <Bath className="w-4 h-4 text-brand-600" />
+                Bathrooms
+              </label>
+
+              <input
+                type="number"
+                required
+                min="0"
+                max="20"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-brand-500 outline-none transition-all"
+                value={formData.bathrooms}
+                onChange={(e) =>
+                  setFormData({ ...formData, bathrooms: e.target.value })
+                }
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                <Sofa className="w-4 h-4 text-brand-600" />
+                Furnishing
+              </label>
+
+              <select
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-brand-500 outline-none transition-all bg-white"
+                value={formData.furnishing}
+                onChange={(e) =>
+                  setFormData({ ...formData, furnishing: e.target.value })
+                }
+              >
+                <option value="unfurnished">Unfurnished</option>
+                <option value="semi-furnished">Semi-Furnished</option>
+                <option value="furnished">Furnished</option>
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                <Users className="w-4 h-4 text-brand-600" />
+                Preferred Tenant
+              </label>
+
+              <select
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-brand-500 outline-none transition-all bg-white"
+                value={formData.tenantPreference}
+                onChange={(e) =>
+                  setFormData({ ...formData, tenantPreference: e.target.value })
+                }
+              >
+                <option value="any">Any (Family or Bachelor)</option>
+                <option value="family">Family Only</option>
+                <option value="bachelor">Bachelor Only</option>
+              </select>
             </div>
 
           </div>

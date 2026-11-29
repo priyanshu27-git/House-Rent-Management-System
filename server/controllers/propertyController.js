@@ -1,16 +1,38 @@
-import { Property, User } from "../models/index.js";
+import { Property, User, Inquiry, Visit } from "../models/index.js";
 import { supabase } from "../config/supabase.js";
 import mongoose from "mongoose";
+import { z } from "zod";
+
+const propertySpecsSchema = z.object({
+  tenantPreference: z.enum(["family", "bachelor", "any"]).optional(),
+  furnishing: z.enum(["unfurnished", "semi-furnished", "furnished"]).optional(),
+  bedrooms: z.coerce.number().int().min(0).optional(),
+  bathrooms: z.coerce.number().int().min(0).optional(),
+});
+
+const availabilitySchema = z.object({
+  availabilityStatus: z.enum(["available", "rented"]),
+});
 
 // GET all properties with basic filtering
 export const getAllProperties = async (req, res) => {
   try {
-    const { location, type, minPrice, maxPrice, adminMode } = req.query;
-    let query = { isApproved: true };
+    const {
+      location,
+      type,
+      minPrice,
+      maxPrice,
+      tenantPreference,
+      furnishing,
+    } = req.query;
+    const query = { isApproved: true, availabilityStatus: "available" };
 
     // 🛡️ Only add filters if the value is NOT an empty string or null
     if (location && location.trim() !== "") {
-      query.location = { $regex: location, $options: "i" };
+      const escapedLocation = location
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      query.location = { $regex: escapedLocation, $options: "i" };
     }
     
     if (type && type !== "") {
@@ -21,6 +43,16 @@ export const getAllProperties = async (req, res) => {
       query.price = {};
       if (minPrice && minPrice !== "") query.price.$gte = Number(minPrice);
       if (maxPrice && maxPrice !== "") query.price.$lte = Number(maxPrice);
+    }
+
+    if (tenantPreference === "family" || tenantPreference === "bachelor") {
+      query.tenantPreference = { $in: [tenantPreference, "any"] };
+    } else if (tenantPreference === "any") {
+      query.tenantPreference = "any";
+    }
+
+    if (["unfurnished", "semi-furnished", "furnished"].includes(furnishing)) {
+      query.furnishing = furnishing;
     }
 
     const properties = await Property.find(query).sort({ createdAt: -1 });
@@ -34,6 +66,14 @@ export const createProperty = async (req, res) => {
   try {
     const { title, description, price, location, propertyType, images } = req.body;
 
+    const parsedSpecs = propertySpecsSchema.safeParse(req.body);
+    if (!parsedSpecs.success) {
+      return res.status(400).json({
+        success: false,
+        message: parsedSpecs.error.issues[0]?.message || "Invalid property specifications",
+      });
+    }
+
     const newProperty = new Property({
       title,
       description,
@@ -41,6 +81,7 @@ export const createProperty = async (req, res) => {
       location,
       propertyType,
       images,
+      ...parsedSpecs.data,
       ownerId: req.user.id,
       isApproved: false, // 🛡️ Hardcode this to false so it ignores whatever the frontend sends
     });
@@ -76,6 +117,14 @@ export const updateProperty = async (req, res) => {
       return res.status(403).json({ message: "Unauthorized" });
     }
 
+    const parsedSpecs = propertySpecsSchema.safeParse(req.body);
+    if (!parsedSpecs.success) {
+      return res.status(400).json({
+        success: false,
+        message: parsedSpecs.error.issues[0]?.message || "Invalid property specifications",
+      });
+    }
+
     const allowedFields = [
       "title",
       "description",
@@ -83,10 +132,24 @@ export const updateProperty = async (req, res) => {
       "location",
       "propertyType",
       "images",
+      "tenantPreference",
+      "furnishing",
+      "bedrooms",
+      "bathrooms",
     ];
+    const specFields = new Set([
+      "tenantPreference",
+      "furnishing",
+      "bedrooms",
+      "bathrooms",
+    ]);
 
     allowedFields.forEach((field) => {
-      if (req.body[field] !== undefined) {
+      if (specFields.has(field)) {
+        if (parsedSpecs.data[field] !== undefined) {
+          property[field] = parsedSpecs.data[field];
+        }
+      } else if (req.body[field] !== undefined) {
         property[field] = req.body[field];
       }
     });
@@ -104,6 +167,48 @@ export const updateProperty = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+// Update availability status (available / rented) without affecting admin approval
+export const updatePropertyAvailability = async (req, res) => {
+  try {
+    const parsed = availabilitySchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid availability status",
+      });
+    }
+
+    const property = await Property.findById(req.params.id);
+    if (!property) {
+      return res.status(404).json({
+        success: false,
+        message: "Property not found",
+      });
+    }
+
+    if (
+      property.ownerId.toString() !== req.user.id &&
+      req.user.role !== "admin"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Unauthorized",
+      });
+    }
+
+    property.availabilityStatus = parsed.data.availabilityStatus;
+    await property.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Property marked as ${property.availabilityStatus}`,
+      property,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
   }
 };
 
@@ -152,12 +257,84 @@ export const getMyProperties = async (req, res) => {
   }
 };
 
+// Get portfolio and operations statistics for the logged-in owner
+export const getOwnerStats = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.user.id)) {
+      return res.status(400).json({ success: false, message: "Invalid owner ID" });
+    }
+
+    const ownerObjectId = new mongoose.Types.ObjectId(req.user.id);
+    const properties = await Property.find({ ownerId: ownerObjectId })
+      .select("_id isApproved availabilityStatus")
+      .lean();
+
+    const totalProperties = properties.length;
+    const approvedProperties = properties.filter((p) => p.isApproved === true).length;
+    const pendingApprovalProperties = properties.filter((p) => p.isApproved === false).length;
+    const availableProperties = properties.filter((p) => p.availabilityStatus === "available").length;
+    const rentedProperties = properties.filter((p) => p.availabilityStatus === "rented").length;
+
+    const propertyIds = properties.map((p) => p._id);
+
+    const [totalInquiries, pendingInquiries, scheduledVisits] = await Promise.all([
+      Inquiry.countDocuments({ propertyId: { $in: propertyIds } }),
+      Inquiry.countDocuments({ propertyId: { $in: propertyIds }, status: "pending" }),
+      Visit.countDocuments({
+        ownerId: ownerObjectId,
+        status: { $in: ["pending", "confirmed", "rescheduled"] },
+      }),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      stats: {
+        totalProperties,
+        approvedProperties,
+        pendingApprovalProperties,
+        availableProperties,
+        rentedProperties,
+        totalInquiries,
+        pendingInquiries,
+        scheduledVisits,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
 // Get a single property for the Details page
 export const getPropertyById = async (req, res) => {
   try {
     const property = await Property.findById(req.params.id).populate("ownerId", "name email phone");
     if (!property) return res.status(404).json({ message: "Property not found" });
-    res.json(property);
+
+    const isOwner = Boolean(
+      req.user && property.ownerId && property.ownerId._id.toString() === req.user.id
+    );
+    const isAdmin = Boolean(req.user && req.user.role === "admin");
+
+    if (!property.isApproved && !isOwner && !isAdmin) {
+      return res.status(404).json({ message: "Property not found" });
+    }
+
+    let canViewContact = isOwner || isAdmin;
+    if (!canViewContact && req.user && req.user.role === "tenant") {
+      const acceptedInquiry = await Inquiry.exists({
+        userId: req.user.id,
+        propertyId: property._id,
+        status: "accepted",
+      });
+      canViewContact = Boolean(acceptedInquiry);
+    }
+
+    const propObj = property.toObject();
+    if (!canViewContact && propObj.ownerId) {
+      propObj.ownerId = { _id: propObj.ownerId._id, name: propObj.ownerId.name };
+    }
+
+    res.json({ ...propObj, canViewContact });
   } catch (error) {
     res.status(500).json({ message: "Error fetching property details", error: error.message });
   }
