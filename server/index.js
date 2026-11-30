@@ -25,15 +25,24 @@ export async function createApp() {
   const app = express();
 
   // CORS configuration
-  const allowedOrigins = [
-    process.env.CLIENT_URL?.trim().replace(/\/$/, ""),
-    "http://localhost:5173",
-  ].filter(Boolean);
+  const normalizeOrigin = (url) => url?.trim().replace(/\/+$/, "");
+  const envOrigins = (process.env.CLIENT_URL || "")
+    .split(",")
+    .map(normalizeOrigin)
+    .filter(Boolean);
+  const allowedOrigins = [...new Set([...envOrigins, "http://localhost:5173"])];
 
   app.use(
     cors({
-      origin: allowedOrigins,
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(normalizeOrigin(origin))) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
       credentials: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
     })
   );
 
@@ -76,10 +85,10 @@ export async function createApp() {
     const { createServer: createViteServer } = await import("vite");
 
     const vite = await createViteServer({
-      root: path.resolve(__dirname, "../Client/my-react-app"),
+      root: path.resolve(__dirname, "../client/my-react-app"),
       configFile: path.resolve(
         __dirname,
-        "../Client/my-react-app/vite.config.js"
+        "../client/my-react-app/vite.config.js"
       ),
       server: {
         middlewareMode: true,
