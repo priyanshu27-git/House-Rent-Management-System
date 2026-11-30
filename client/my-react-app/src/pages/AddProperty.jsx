@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import API from "../api";
 import { createClient } from "@supabase/supabase-js";
-import { Upload, X, Plus, Loader2, MapPin, DollarSign, Home, FileText, BedDouble, Bath, Sofa, Users, ArrowLeft } from "lucide-react";
+import { Upload, X, Plus, Loader2, MapPin, IndianRupee, Home, FileText, BedDouble, Bath, Sofa, Users, ArrowLeft } from "lucide-react";
 
 const supabaseUrl = "https://dptpdxyktnsoytwcwmqw.supabase.co";
 const supabaseKey = "sb_publishable_vaBENpuovd-5mst2K_6uNA_ldw2OzlH";
@@ -289,20 +289,23 @@ const AddProperty = () => {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-                  <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
-                  Monthly Rent ($)
+                  <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
+                  Monthly Rent (₹ INR)
                 </label>
-                <input
-                  type="number"
-                  required
-                  min="1"
-                  className={inputClass}
-                  placeholder="1200"
-                  value={formData.price}
-                  onChange={(e) =>
-                    setFormData({ ...formData, price: e.target.value })
-                  }
-                />
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400 pointer-events-none">₹</span>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    className={`${inputClass} pl-7`}
+                    placeholder="e.g. 12000"
+                    value={formData.price}
+                    onChange={(e) =>
+                      setFormData({ ...formData, price: e.target.value })
+                    }
+                  />
+                </div>
               </div>
 
               <div className="space-y-1.5">

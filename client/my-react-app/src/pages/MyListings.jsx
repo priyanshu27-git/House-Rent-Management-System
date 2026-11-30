@@ -13,6 +13,7 @@ import {
   Edit,
   Building2,
 } from "lucide-react";
+import { formatINR } from "../utils/formatters";
 
 const MyListings = () => {
   const [listings, setListings] = useState([]);
@@ -218,7 +219,7 @@ const MyListings = () => {
 
                     <div className="pt-3 border-t border-stone-100 flex items-baseline gap-1">
                       <span className="text-xl font-extrabold text-slate-900 tabular-nums">
-                        ${prop.price}
+                        {formatINR(prop.price)}
                       </span>
                       <span className="text-xs text-slate-500">/mo</span>
                     </div>

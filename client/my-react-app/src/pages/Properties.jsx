@@ -205,13 +205,13 @@ const Properties = () => {
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
                 <label className="block text-[11px] font-semibold text-slate-500">
-                  Min ($)
+                  Min Rent (₹)
                 </label>
                 <input
                   type="number"
                   name="minPrice"
                   min="0"
-                  placeholder="Min"
+                  placeholder="Min ₹"
                   value={filters.minPrice}
                   onChange={handleFilterChange}
                   className="w-full px-2.5 py-2.5 rounded-xl bg-stone-50/70 border border-stone-200 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:bg-white transition-all"
@@ -219,13 +219,13 @@ const Properties = () => {
               </div>
               <div className="space-y-1">
                 <label className="block text-[11px] font-semibold text-slate-500">
-                  Max ($)
+                  Max Rent (₹)
                 </label>
                 <input
                   type="number"
                   name="maxPrice"
                   min="0"
-                  placeholder="Max"
+                  placeholder="Max ₹"
                   value={filters.maxPrice}
                   onChange={handleFilterChange}
                   className="w-full px-2.5 py-2.5 rounded-xl bg-stone-50/70 border border-stone-200 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-emerald-500 focus:bg-white transition-all"

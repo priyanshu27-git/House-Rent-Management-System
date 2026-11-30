@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import API from "../api";
 import { MapPin, Heart, BedDouble, Bath, Building2 } from "lucide-react";
+import { formatINR } from "../utils/formatters";
 
 const formatFurnishingLabel = (value) => {
   if (value === "semi-furnished") return "Semi-Furnished";
@@ -180,7 +181,7 @@ const PropertyCard = ({ property }) => {
           <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between">
             <div className="flex items-baseline gap-1">
               <span className="text-xl font-extrabold text-slate-900 tabular-nums">
-                ${property.price}
+                {formatINR(property.price)}
               </span>
               <span className="text-xs font-normal text-slate-500">/mo</span>
             </div>

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import API from "../api";
 import { useAuth } from "../Context/AuthContext";
+import { formatINR, formatDateDDMMYYYY } from "../utils/formatters";
+import DatePickerField from "../components/DatePickerField";
 import {
   MapPin,
   Phone,
@@ -519,7 +521,7 @@ const PropertyDetail = () => {
 
                 <div className="flex items-baseline gap-1">
                   <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
-                    ${property.price}
+                    {formatINR(property.price)}
                   </span>
                   <span className="text-sm text-slate-500">/ month</span>
                 </div>
@@ -774,20 +776,17 @@ const PropertyDetail = () => {
                             </div>
 
                             <div>
-                              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                                Preferred Move-in Date
-                              </label>
-                              <input
-                                type="date"
+                              <DatePickerField
+                                label="Preferred Move-in Date"
                                 required
+                                minDate={getTodayDateString()}
                                 value={inquiryForm.moveInDate}
-                                onChange={(e) =>
+                                onChange={(val) =>
                                   setInquiryForm((prev) => ({
                                     ...prev,
-                                    moveInDate: e.target.value,
+                                    moveInDate: val,
                                   }))
                                 }
-                                className={inputClass}
                               />
                             </div>
 
@@ -883,18 +882,18 @@ const PropertyDetail = () => {
                               </span>
                             </div>
                             <p className="text-xs text-slate-700">
-                              {new Date(
+                              {formatDateDDMMYYYY(
                                 activeVisit.requestedDate
-                              ).toLocaleDateString()}{" "}
+                              )}{" "}
                               &middot; {activeVisit.timeSlot}
                             </p>
                             {activeVisit.status === "rescheduled" &&
                               activeVisit.proposedDate && (
                                 <p className="text-xs text-purple-800 font-medium">
                                   Owner proposed:{" "}
-                                  {new Date(
+                                  {formatDateDDMMYYYY(
                                     activeVisit.proposedDate
-                                  ).toLocaleDateString()}{" "}
+                                  )}{" "}
                                   &middot; {activeVisit.proposedTimeSlot}{" "}
                                   <Link
                                     to="/dashboard"
@@ -911,21 +910,17 @@ const PropertyDetail = () => {
                             className="space-y-3.5"
                           >
                             <div>
-                              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                                Preferred Visit Date
-                              </label>
-                              <input
-                                type="date"
+                              <DatePickerField
+                                label="Preferred Visit Date"
                                 required
-                                min={getTodayDateString()}
+                                minDate={getTodayDateString()}
                                 value={visitForm.requestedDate}
-                                onChange={(e) =>
+                                onChange={(val) =>
                                   setVisitForm((prev) => ({
                                     ...prev,
-                                    requestedDate: e.target.value,
+                                    requestedDate: val,
                                   }))
                                 }
-                                className={inputClass}
                               />
                             </div>
 

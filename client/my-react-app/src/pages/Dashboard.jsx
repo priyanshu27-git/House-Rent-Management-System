@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import API from "../api";
 import { useAuth } from "../Context/AuthContext";
 import { Link } from "react-router-dom";
+import { formatDateDDMMYYYY } from "../utils/formatters";
+import DatePickerField from "../components/DatePickerField";
 import {
   LayoutDashboard,
   Home,
@@ -795,7 +797,7 @@ const Dashboard = () => {
                     inq.propertyId?.title ||
                     "Property Inquiry";
                   const formattedMoveIn = inq.moveInDate
-                    ? new Date(inq.moveInDate).toLocaleDateString()
+                    ? formatDateDDMMYYYY(inq.moveInDate)
                     : null;
                   const isUpdating = updatingInquiryId === inq._id;
 
@@ -823,7 +825,7 @@ const Dashboard = () => {
                                 </span>
                               ) : null}
                               Sent on{" "}
-                              {new Date(inq.createdAt).toLocaleDateString()}
+                              {formatDateDDMMYYYY(inq.createdAt)}
                             </p>
                           </div>
                         </div>
@@ -1080,9 +1082,9 @@ const Dashboard = () => {
                                 <span>{visit.propertyId.location} &middot; </span>
                               ) : null}
                               Requested:{" "}
-                              {new Date(
+                              {formatDateDDMMYYYY(
                                 visit.requestedDate
-                              ).toLocaleDateString()}{" "}
+                              )}{" "}
                               &middot; {visit.timeSlot}
                             </p>
                           </div>
@@ -1139,9 +1141,9 @@ const Dashboard = () => {
                               <p className="text-xs text-amber-800 bg-amber-50 px-3.5 py-2 rounded-xl border border-amber-200">
                                 Proposed new slot:{" "}
                                 <span className="font-semibold">
-                                  {new Date(
+                                  {formatDateDDMMYYYY(
                                     visit.proposedDate
-                                  ).toLocaleDateString()}{" "}
+                                  )}{" "}
                                   &middot; {visit.proposedTimeSlot}
                                 </span>{" "}
                                 (awaiting tenant confirmation)
@@ -1235,23 +1237,19 @@ const Dashboard = () => {
                               {draft.open && (
                                 <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
                                   <div className="flex-1">
-                                    <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                                      Proposed Date
-                                    </label>
-                                    <input
-                                      type="date"
-                                      min={getTodayDateString()}
+                                    <DatePickerField
+                                      label="Proposed Date"
+                                      minDate={getTodayDateString()}
                                       value={draft.proposedDate}
-                                      onChange={(e) =>
+                                      onChange={(val) =>
                                         setRescheduleDrafts((prev) => ({
                                           ...prev,
                                           [visit._id]: {
                                             ...draft,
-                                            proposedDate: e.target.value,
+                                            proposedDate: val,
                                           },
                                         }))
                                       }
-                                      className="w-full px-3 py-2 text-xs rounded-xl border border-stone-200 bg-white outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
                                     />
                                   </div>
                                   <div className="flex-1">
@@ -1330,9 +1328,9 @@ const Dashboard = () => {
                                     Owner Proposed a New Visit Time
                                   </p>
                                   <p className="text-xs text-amber-800 mt-0.5">
-                                    {new Date(
+                                    {formatDateDDMMYYYY(
                                       visit.proposedDate
-                                    ).toLocaleDateString()}{" "}
+                                    )}{" "}
                                     &middot; {visit.proposedTimeSlot}
                                   </p>
                                 </div>
