@@ -40,7 +40,15 @@ export async function createApp() {
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
 
-  // Health check
+  // Root & Health check
+  app.get("/", (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: "HouseHunt API is running",
+      health: "/health",
+    });
+  });
+
   app.get("/health", (req, res) => {
     res.status(200).json({
       success: true,
