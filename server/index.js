@@ -1,9 +1,9 @@
-
 import express from "express";
 import cors from "cors";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import dotenv from "dotenv";
+import mongoose from "mongoose";
 
 import authRoutes from "./routes/auth.js";
 import propertyRoutes from "./routes/properties.js";
@@ -21,9 +21,8 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-async function startServer() {
+export async function createApp() {
   const app = express();
-  const PORT = process.env.PORT || 3000;
 
   // CORS configuration
   const allowedOrigins = [
@@ -31,10 +30,12 @@ async function startServer() {
     "http://localhost:5173",
   ].filter(Boolean);
 
-  app.use(cors({
-    origin: allowedOrigins,
-    credentials: true,
-  }));
+  app.use(
+    cors({
+      origin: allowedOrigins,
+      credentials: true,
+    })
+  );
 
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
@@ -45,7 +46,7 @@ async function startServer() {
       success: true,
       message: "HouseHunt Backend is running",
     });
-  });   
+  });
 
   // API Routes
   app.use("/api/auth", authRoutes);
@@ -57,15 +58,14 @@ async function startServer() {
   app.use("/api/complaints", complaintRoutes);
 
   // Serve uploaded images
-  app.use(
-    "/uploads",
-    express.static(path.join(__dirname, "uploads"))
-  );
+  app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
   // Vite middleware ONLY for local development
-  if (process.env.NODE_ENV !== "production") {
-    const { createServer: createViteServer } =
-      await import("vite");
+  if (
+    process.env.NODE_ENV !== "production" &&
+    process.env.NODE_ENV !== "test"
+  ) {
+    const { createServer: createViteServer } = await import("vite");
 
     const vite = await createViteServer({
       root: path.resolve(__dirname, "../Client/my-react-app"),
@@ -90,16 +90,31 @@ async function startServer() {
     });
   });
 
+  return app;
+}
+
+export async function startServer() {
+  const app = await createApp();
+  const PORT = process.env.PORT || 3000;
+
   // Initialize database before accepting requests
   await initDB();
-  await seedDB();
+  if (mongoose.connection.readyState === 1) {
+    await seedDB();
+  }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  return app.listen(PORT, "0.0.0.0", () => {
     console.log(`HouseHunt Backend running on port ${PORT}`);
   });
 }
 
-startServer().catch((error) => {
-  console.error("Server startup failed:", error);
-  process.exit(1);
-});
+const isDirectRun =
+  Boolean(process.argv[1]) &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isDirectRun && process.env.NODE_ENV !== "test") {
+  startServer().catch((error) => {
+    console.error("Server startup failed:", error);
+    process.exit(1);
+  });
+}

@@ -44,13 +44,20 @@ export const register = async (req, res) => {
       token,
       user: { id: user._id, name, email, role, phone },
     });
-  }  catch (error) {
-  console.error("Registration error:", error);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        success: false,
+        message: error.issues[0]?.message || "Invalid registration data",
+      });
+    }
 
-  return res.status(500).json({
-    message: "Registration failed"
-  });
-}
+    console.error("Registration error:", error);
+
+    return res.status(500).json({
+      message: "Registration failed"
+    });
+  }
 };
 
 export const login = async (req, res) => {
