@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import API from "../api";
-import { Link, redirect } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   Home,
   MapPin,
@@ -11,6 +11,7 @@ import {
   Plus,
   ExternalLink,
   Edit,
+  Building2,
 } from "lucide-react";
 
 const MyListings = () => {
@@ -82,7 +83,9 @@ const MyListings = () => {
             : item
         )
       );
-      alert(err.response?.data?.message || "Failed to update availability status");
+      alert(
+        err.response?.data?.message || "Failed to update availability status"
+      );
     } finally {
       setTogglingIds((prev) => ({ ...prev, [prop._id]: false }));
     }
@@ -108,166 +111,195 @@ const MyListings = () => {
     }
   };
 
-  if (loading)
-    return (
-      <div className="flex justify-center py-20">
-        <Loader2 className="animate-spin w-10 h-10 text-brand-600" />
-      </div>
-    );
-
   return (
-    <div className="max-w-6xl mx-auto px-4 py-12">
-      <div className="flex justify-between items-center mb-10">
-        <h1 className="text-3xl font-bold text-neutral-900">
-          My Property Listings
-        </h1>
-        <Link
-          to="/add-property"
-          className="flex items-center gap-2 bg-brand-600 text-white px-5 py-2.5 rounded-xl hover:bg-brand-700 transition-all shadow-md"
-        >
-          <Plus className="w-5 h-5" /> List New Property
-        </Link>
+    <div className="bg-[#FAFAF9] min-h-screen pb-20">
+      {/* Page Header */}
+      <div className="bg-white border-b border-stone-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+              Owner Inventory
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
+              My Rental Listings
+            </h1>
+            <p className="text-sm text-slate-600 mt-1">
+              Toggle unit availability in one click or update specs without losing control.
+            </p>
+          </div>
+
+          <Link
+            to="/add-property"
+            className="self-start sm:self-auto inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-xs"
+          >
+            <Plus className="w-4 h-4" /> Add New Property
+          </Link>
+        </div>
       </div>
 
-      {listings.length === 0 ? (
-        <div className="glass p-20 text-center rounded-3xl border border-dashed border-neutral-300">
-          <Home className="w-16 h-16 mx-auto text-neutral-300 mb-4" />
-          <p className="text-neutral-500 text-lg italic">
-            You haven't added any properties yet.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {listings.map((prop) => (
-            <div
-              key={prop._id}
-              className="glass rounded-3xl overflow-hidden border border-neutral-100 group hover:shadow-xl transition-all"
-            >
-              {/* Property card link */}
-              <Link to={`/properties/${prop._id}`} className="block">
-                <div className="relative h-52 overflow-hidden">
-                  <img
-                    src={
-                      prop.images?.[0] ||
-                      "https://via.placeholder.com/400x300?text=No+Image"
-                    }
-                    alt={prop.title}
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                  />
-
-                  <div
-                    className={`absolute top-4 left-4 px-3 py-1 rounded-full text-[10px] font-black uppercase flex items-center gap-1 shadow-sm ${
-                      prop.isApproved
-                        ? "bg-green-500 text-white"
-                        : "bg-amber-500 text-white"
-                    }`}
-                  >
-                    {prop.isApproved ? (
-                      <CheckCircle className="w-3 h-3" />
-                    ) : (
-                      <Clock className="w-3 h-3" />
-                    )}
-                    {prop.isApproved ? "Live" : "Awaiting Approval"}
-                  </div>
+      {/* Main Content */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="bg-white rounded-2xl border border-stone-200/90 overflow-hidden animate-pulse"
+              >
+                <div className="h-52 bg-stone-200/70" />
+                <div className="p-5 space-y-3">
+                  <div className="h-5 w-3/4 bg-stone-200/80 rounded-lg" />
+                  <div className="h-4 w-1/2 bg-stone-200/60 rounded-lg" />
+                  <div className="h-6 w-24 bg-stone-200/70 rounded-lg mt-2" />
                 </div>
-
-                <div className="p-6 space-y-3">
-                  <div className="flex justify-between items-start">
-                    <h3 className="text-xl font-bold truncate text-neutral-800">
-                      {prop.title}
-                    </h3>
-                    <ExternalLink className="w-4 h-4 text-neutral-300 group-hover:text-brand-600" />
-                  </div>
-
-                  <p className="text-neutral-500 flex items-center gap-1 text-sm">
-                    <MapPin className="w-4 h-4 text-brand-500" />
-                    {prop.location}
-                  </p>
-
-                  <div className="pt-4 border-t border-neutral-50 flex justify-between items-center">
-                      <span className="text-xl font-black text-brand-600 ">
-                      ${prop.price}
-                      <span className="text-xs text-neutral-400 font-normal">
-                        /mo
-                      </span>
-                    </span>
-                    
-                  </div>
-                </div>
-              </Link>
-
-              {/* Status pills & separate Edit/Delete actions (strictly outside Link) */}
-              <div className="px-6 pb-5 pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                      prop.isApproved
-                        ? "bg-green-50 text-green-700 border border-green-200"
-                        : "bg-amber-50 text-amber-700 border border-amber-200"
-                    }`}
-                  >
-                    {prop.isApproved ? (
-                      <CheckCircle className="w-3.5 h-3.5" />
-                    ) : (
-                      <Clock className="w-3.5 h-3.5" />
-                    )}
-                    {prop.isApproved ? "Approved" : "Pending Approval"}
-                  </span>
-
-                  <button
-                    type="button"
-                    disabled={Boolean(togglingIds[prop._id])}
-                    onClick={(e) => handleToggleAvailability(e, prop)}
-                    title={
-                      prop.availabilityStatus === "rented"
-                        ? "Mark as Available"
-                        : "Mark as Rented"
-                    }
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
-                      prop.availabilityStatus === "rented"
-                        ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
-                        : "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
-                    }`}
-                  >
-                    {togglingIds[prop._id] ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          prop.availabilityStatus === "rented"
-                            ? "bg-amber-500"
-                            : "bg-emerald-500"
-                        }`}
-                      />
-                    )}
-                    {prop.availabilityStatus === "rented" ? "Rented" : "Available"}
-                  </button>
-                </div>
-
-                {/* Separate Edit and Delete actions */}
-                <div className="flex items-center gap-2">
-                  <Link
-                    to={`/edit-property/${prop._id}`}
-                    className="p-2.5 text-neutral-400 hover:text-yellow-600 hover:bg-yellow-50 rounded-xl transition-all"
-                    title="Edit Listing"
-                  >
-                    <Edit className="w-5 h-5" />
-                  </Link>
-
-                  <button
-                    onClick={(e) => handleDelete(e, prop._id)}
-                    className="p-2.5 text-neutral-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
-                    title="Delete Listing"
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
+                <div className="px-5 py-4 border-t border-stone-100 flex justify-between">
+                  <div className="h-6 w-36 bg-stone-200/60 rounded-full" />
+                  <div className="h-6 w-16 bg-stone-200/60 rounded-lg" />
                 </div>
               </div>
-              
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        ) : listings.length === 0 ? (
+          <div className="bg-white p-16 text-center rounded-3xl border border-dashed border-stone-300 max-w-2xl mx-auto">
+            <Home className="w-14 h-14 mx-auto text-stone-300 mb-3" />
+            <h2 className="text-lg font-bold text-slate-900">
+              You haven&apos;t added any properties yet
+            </h2>
+            <p className="text-sm text-slate-500 mt-1">
+              Create your first listing to start screening verified tenant inquiries.
+            </p>
+            <Link
+              to="/add-property"
+              className="mt-6 inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-xs"
+            >
+              <Plus className="w-4 h-4" /> Add New Property
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {listings.map((prop) => (
+              <div
+                key={prop._id}
+                className="bg-white rounded-2xl border border-stone-200/90 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
+              >
+                {/* Property card link */}
+                <Link to={`/properties/${prop._id}`} className="block">
+                  <div className="relative h-52 overflow-hidden bg-stone-100">
+                    {prop.images?.[0] ? (
+                      <img
+                        src={prop.images[0]}
+                        alt={prop.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-stone-300">
+                        <Building2 className="w-10 h-10" />
+                      </div>
+                    )}
+
+                    <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-xs text-slate-800 text-xs font-semibold px-2.5 py-1 rounded-full shadow-xs">
+                      {prop.propertyType || "Apartment"}
+                    </div>
+                  </div>
+
+                  <div className="p-5 space-y-2.5">
+                    <div className="flex justify-between items-start gap-2">
+                      <h3 className="text-lg font-bold truncate text-slate-900 group-hover:text-emerald-700 transition-colors">
+                        {prop.title}
+                      </h3>
+                      <ExternalLink className="w-4 h-4 text-stone-400 group-hover:text-emerald-600 shrink-0 mt-1" />
+                    </div>
+
+                    <p className="text-slate-500 flex items-center gap-1.5 text-sm">
+                      <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span className="truncate">{prop.location}</span>
+                    </p>
+
+                    <div className="pt-3 border-t border-stone-100 flex items-baseline gap-1">
+                      <span className="text-xl font-extrabold text-slate-900 tabular-nums">
+                        ${prop.price}
+                      </span>
+                      <span className="text-xs text-slate-500">/mo</span>
+                    </div>
+                  </div>
+                </Link>
+
+                {/* Status pills & separate Edit/Delete actions (strictly outside Link) */}
+                <div className="px-5 py-4 border-t border-stone-100 bg-stone-50/40 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                        prop.isApproved
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-amber-50 text-amber-700 border border-amber-200"
+                      }`}
+                    >
+                      {prop.isApproved ? (
+                        <CheckCircle className="w-3.5 h-3.5" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5" />
+                      )}
+                      {prop.isApproved ? "Approved" : "Pending Approval"}
+                    </span>
+
+                    <button
+                      type="button"
+                      disabled={Boolean(togglingIds[prop._id])}
+                      onClick={(e) => handleToggleAvailability(e, prop)}
+                      title={
+                        prop.availabilityStatus === "rented"
+                          ? "Mark as Available"
+                          : "Mark as Rented"
+                      }
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                        prop.availabilityStatus === "rented"
+                          ? "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
+                          : "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
+                      }`}
+                    >
+                      {togglingIds[prop._id] ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            prop.availabilityStatus === "rented"
+                              ? "bg-amber-500"
+                              : "bg-emerald-500"
+                          }`}
+                        />
+                      )}
+                      {prop.availabilityStatus === "rented"
+                        ? "Rented"
+                        : "Available"}
+                    </button>
+                  </div>
+
+                  {/* Separate Edit and Delete actions */}
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      to={`/edit-property/${prop._id}`}
+                      className="p-2 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-xl transition-all"
+                      title="Edit Listing"
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={(e) => handleDelete(e, prop._id)}
+                      className="p-2 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer"
+                      title="Delete Listing"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

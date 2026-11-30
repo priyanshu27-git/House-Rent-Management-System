@@ -4,8 +4,6 @@ import API from "../api";
 import { useAuth } from "../Context/AuthContext";
 import {
   MapPin,
-  Home,
-  User,
   Phone,
   Mail,
   Send,
@@ -23,6 +21,9 @@ import {
   Users,
   Lock,
   Calendar,
+  ArrowLeft,
+  ShieldCheck,
+  Building2,
 } from "lucide-react";
 
 const TIME_SLOTS = [
@@ -46,17 +47,20 @@ const formatFurnishing = (val) => {
 };
 
 const formatTenantPreference = (val) => {
-  if (val === "family") return "Family Only";
-  if (val === "bachelor") return "Bachelors Only";
-  return "Family & Bachelors";
+  if (val === "family") return "Family";
+  if (val === "bachelor") return "Bachelor";
+  return "All Tenants";
 };
 
 const PropertyDetail = () => {
   const { id } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+
   const [property, setProperty] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [activeActionTab, setActiveActionTab] = useState("inquiry");
+
   const [inquiryForm, setInquiryForm] = useState({
     tenantType: "family",
     occupantsCount: 1,
@@ -67,6 +71,7 @@ const PropertyDetail = () => {
   const [sending, setSending] = useState(false);
   const [inquiryFeedback, setInquiryFeedback] = useState(null);
   const [activeInquiry, setActiveInquiry] = useState(null);
+
   const [visitForm, setVisitForm] = useState({
     requestedDate: "",
     timeSlot: TIME_SLOTS[0],
@@ -74,6 +79,7 @@ const PropertyDetail = () => {
   const [schedulingVisit, setSchedulingVisit] = useState(false);
   const [visitFeedback, setVisitFeedback] = useState(null);
   const [activeVisit, setActiveVisit] = useState(null);
+
   const [currentImage, setCurrentImage] = useState(0);
   const [isFavorited, setIsFavorited] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
@@ -83,7 +89,7 @@ const PropertyDetail = () => {
     const fetchProperty = async () => {
       if (!id || id === "undefined") {
         console.error(
-          "Critical Error: The ID passed in the URL is 'undefined'",
+          "Critical Error: The ID passed in the URL is 'undefined'"
         );
         return;
       }
@@ -96,6 +102,20 @@ const PropertyDetail = () => {
           : {};
         const res = await API.get(`/api/properties/${id}`, config);
         setProperty(res.data);
+        setCurrentImage(0);
+
+        if (token) {
+          API.get("/api/favorites", config)
+            .then((favRes) => {
+              const exists = (favRes.data || []).some(
+                (item) => String(item._id || item) === String(id)
+              );
+              setIsFavorited(exists);
+            })
+            .catch(() => {});
+        } else {
+          setIsFavorited(false);
+        }
 
         if (user?.role === "tenant" && token) {
           const [inqResult, visitResult] = await Promise.allSettled([
@@ -173,8 +193,7 @@ const PropertyDetail = () => {
       });
     } catch (err) {
       const status = err.response?.status;
-      const errMsg =
-        err.response?.data?.message || "Failed to send inquiry";
+      const errMsg = err.response?.data?.message || "Failed to send inquiry";
       if (status === 409) {
         setActiveInquiry({ status: "pending" });
       }
@@ -233,9 +252,22 @@ const PropertyDetail = () => {
   const toggleFavorite = async () => {
     if (!user) return navigate("/login");
     try {
-      // Backend: favoriteController.toggleFavorite (uses a POST for both add/remove)
-      const res = await API.post(`/api/favorites/toggle/${id}`);
-      setIsFavorited(res.data.favorites?.some((item) => String(item._id || item) === String(id)) ?? !isFavorited);
+      const token = localStorage.getItem("token");
+      const res = await API.post(
+        `/api/favorites/toggle/${id}`,
+        {},
+        token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+      );
+      const updated = res.data.favorites?.some(
+        (item) => String(item._id || item) === String(id)
+      );
+      setIsFavorited(
+        typeof res.data.isFavorite === "boolean"
+          ? res.data.isFavorite
+          : typeof updated === "boolean"
+          ? updated
+          : !isFavorited
+      );
     } catch (err) {
       alert("Failed to update favorites");
     }
@@ -245,12 +277,16 @@ const PropertyDetail = () => {
     e.preventDefault();
     if (!user) return navigate("/login");
     try {
-      // Backend: complaintController.createComplaint
-      await API.post("/api/complaints", {
-        propertyId: id,
-        subject: reportData.subject,
-        message: reportData.message,
-      });
+      const token = localStorage.getItem("token");
+      await API.post(
+        "/api/complaints",
+        {
+          propertyId: id,
+          subject: reportData.subject,
+          message: reportData.message,
+        },
+        token ? { headers: { Authorization: `Bearer ${token}` } } : {}
+      );
       alert("Report submitted successfully.");
       setShowReportModal(false);
       setReportData({ subject: "", message: "" });
@@ -260,550 +296,713 @@ const PropertyDetail = () => {
   };
 
   const nextImage = () => {
-    if (property.images) {
+    if (property?.images?.length) {
       setCurrentImage((prev) => (prev + 1) % property.images.length);
     }
   };
 
   const prevImage = () => {
-    if (property.images) {
+    if (property?.images?.length) {
       setCurrentImage(
-        (prev) => (prev - 1 + property.images.length) % property.images.length,
+        (prev) => (prev - 1 + property.images.length) % property.images.length
       );
     }
   };
 
-  if (loading)
+  if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <Loader2 className="animate-spin text-brand-600 w-10 h-10" />
+      <div className="bg-[#FAFAF9] min-h-screen pb-20">
+        <div className="bg-white border-b border-stone-200/80">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div className="h-5 w-44 bg-stone-200/70 rounded-lg animate-pulse" />
+          </div>
+        </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6 animate-pulse">
+          <div className="bg-white rounded-2xl border border-stone-200/90 p-4">
+            <div className="aspect-[16/9] max-h-[440px] w-full rounded-xl bg-stone-200/70" />
+            <div className="grid grid-cols-5 gap-2.5 mt-3">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div key={i} className="h-16 sm:h-20 rounded-xl bg-stone-200/60" />
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="lg:col-span-7 space-y-6">
+              <div className="bg-white rounded-2xl border border-stone-200/90 p-6 h-40" />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="bg-white rounded-2xl border border-stone-200/90 p-4 h-24"
+                  />
+                ))}
+              </div>
+              <div className="bg-white rounded-2xl border border-stone-200/90 p-6 h-44" />
+            </div>
+            <div className="lg:col-span-5 space-y-5">
+              <div className="bg-white rounded-2xl border border-stone-200/90 p-5 h-36" />
+              <div className="bg-white rounded-2xl border border-stone-200/90 p-6 h-80" />
+            </div>
+          </div>
+        </div>
       </div>
     );
-  if (!property)
+  }
+
+  if (!property) {
     return (
-      <div className="text-center py-20 text-xl font-bold">
-        Property not found
+      <div className="bg-[#FAFAF9] min-h-screen px-4 py-20">
+        <div className="max-w-lg mx-auto bg-white rounded-3xl border border-stone-200/90 p-10 text-center shadow-xs">
+          <Building2 className="w-12 h-12 mx-auto text-stone-300 mb-3" />
+          <h2 className="text-xl font-bold text-slate-900">Property not found</h2>
+          <p className="text-sm text-slate-500 mt-1.5">
+            This listing may have been removed or is not publicly available.
+          </p>
+          <Link
+            to="/properties"
+            className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-all"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to Available Homes
+          </Link>
+        </div>
       </div>
     );
+  }
+
+  const images = property.images || [];
+  const ownerName = property.ownerId?.name || "Property Owner";
+  const ownerInitial = ownerName.trim().charAt(0).toUpperCase() || "O";
+  const isRented = property.availabilityStatus === "rented";
+  const isSold = property.availabilityStatus === "sold";
+  const inputClass =
+    "w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50/50 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 focus:bg-white transition-all";
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-12">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-        {/* LEFT COLUMN: IMAGES & DETAILS */}
-        <div className="lg:col-span-2 space-y-8">
-          {/* Image Slider */}
-          <div className="relative aspect-video rounded-3xl overflow-hidden group bg-neutral-100">
-            {property.images && property.images.length > 0 ? (
+    <div className="bg-[#FAFAF9] min-h-screen pb-20">
+      {/* Top Breadcrumb Bar */}
+      <div className="bg-white border-b border-stone-200/80">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
+          <Link
+            to="/properties"
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-emerald-700 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Available Homes
+          </Link>
+
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
+              property.isApproved
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                : "bg-amber-50 text-amber-700 border border-amber-200/80"
+            }`}
+          >
+            {property.isApproved ? (
+              <CheckCircle className="w-3.5 h-3.5" />
+            ) : (
+              <Clock className="w-3.5 h-3.5" />
+            )}
+            {property.isApproved ? "Verified Listing" : "Pending Verification"}
+          </span>
+        </div>
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+        {/* Editorial Multi-Photo Gallery */}
+        <div className="bg-white rounded-2xl border border-stone-200/90 p-3 sm:p-4 shadow-xs">
+          <div className="relative aspect-[16/9] max-h-[440px] w-full rounded-xl overflow-hidden bg-stone-100">
+            {images.length > 0 ? (
               <img
-                src={property.images[currentImage]}
+                src={images[currentImage]}
                 alt={property.title}
-                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                className="w-full h-full object-cover"
+                referrerPolicy="no-referrer"
               />
             ) : (
-              <div className="flex items-center justify-center h-full text-neutral-400">
-                No images available
+              <div className="flex flex-col items-center justify-center h-full text-stone-400 gap-2">
+                <Building2 className="w-12 h-12 text-stone-300" />
+                <span className="text-sm font-medium">No images available</span>
               </div>
             )}
 
-            {property.images?.length > 1 && (
+            <div className="absolute top-3.5 left-3.5 bg-white/95 backdrop-blur-xs text-slate-800 text-xs font-semibold px-3 py-1 rounded-full shadow-xs">
+              {property.propertyType || "Apartment"}
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleFavorite}
+              aria-label={
+                isFavorited ? "Remove from favorites" : "Add to favorites"
+              }
+              className={`absolute top-3.5 right-3.5 p-2.5 rounded-full bg-white/95 hover:bg-white shadow-xs transition-all cursor-pointer ${
+                isFavorited
+                  ? "text-rose-500"
+                  : "text-slate-600 hover:text-rose-500"
+              }`}
+            >
+              <Heart className={`w-5 h-5 ${isFavorited ? "fill-current" : ""}`} />
+            </button>
+
+            {images.length > 1 && (
               <>
                 <button
+                  type="button"
                   onClick={prevImage}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 p-2 bg-white/80 backdrop-blur rounded-full hover:bg-white"
+                  aria-label="Previous photo"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 p-2 bg-white/90 hover:bg-white text-slate-800 rounded-full shadow-xs transition-all cursor-pointer"
                 >
-                  <ChevronLeft />
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
                 <button
+                  type="button"
                   onClick={nextImage}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-white/80 backdrop-blur rounded-full hover:bg-white"
+                  aria-label="Next photo"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 p-2 bg-white/90 hover:bg-white text-slate-800 rounded-full shadow-xs transition-all cursor-pointer"
                 >
-                  <ChevronRight />
+                  <ChevronRight className="w-5 h-5" />
                 </button>
               </>
             )}
-
-            <button
-              onClick={toggleFavorite}
-              className={`absolute top-6 right-6 p-3 rounded-2xl backdrop-blur transition-all ${isFavorited ? "bg-red-500 text-white" : "bg-white/80 text-neutral-600 hover:text-red-500"}`}
-            >
-              <Heart className={isFavorited ? "fill-current" : ""} />
-            </button>
           </div>
 
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 text-brand-600 font-bold uppercase tracking-wider text-sm">
-                <Home className="w-4 h-4" /> {property.propertyType}
-              </span>
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-semibold capitalize ${
-                  property.availabilityStatus === "rented"
-                    ? "bg-amber-50 text-amber-700 border border-amber-200"
-                    : property.availabilityStatus === "sold"
-                    ? "bg-neutral-100 text-neutral-700 border border-neutral-200"
-                    : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                }`}
-              >
-                {property.availabilityStatus || "available"}
-              </span>
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                {formatTenantPreference(property.tenantPreference)}
-              </span>
+          {images.length > 1 && (
+            <div className="grid grid-cols-5 gap-2.5 mt-3">
+              {images.slice(0, 5).map((imgUrl, idx) => (
+                <button
+                  key={`${imgUrl}-${idx}`}
+                  type="button"
+                  onClick={() => setCurrentImage(idx)}
+                  className={`relative h-16 sm:h-20 rounded-xl overflow-hidden bg-stone-100 transition-all cursor-pointer ${
+                    currentImage === idx
+                      ? "ring-2 ring-emerald-600 ring-offset-2"
+                      : "opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`${property.title} thumbnail ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                </button>
+              ))}
             </div>
-            <h1 className="text-4xl font-display font-bold">
-              {property.title}
-            </h1>
-            <div className="flex items-center text-neutral-500 gap-2">
-              <MapPin className="w-5 h-5" /> {property.location}
-            </div>
-          </div>
-
-          {/* Tier-2 Property Specifications */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="glass p-4 rounded-2xl border border-neutral-100">
-              <div className="flex items-center gap-2 text-neutral-400 text-xs font-semibold uppercase">
-                <BedDouble className="w-4 h-4 text-brand-600" /> Bedrooms
-              </div>
-              <p className="text-lg font-bold text-neutral-800 mt-1">
-                {property.bedrooms ?? 1} BHK
-              </p>
-            </div>
-            <div className="glass p-4 rounded-2xl border border-neutral-100">
-              <div className="flex items-center gap-2 text-neutral-400 text-xs font-semibold uppercase">
-                <Bath className="w-4 h-4 text-brand-600" /> Washrooms
-              </div>
-              <p className="text-lg font-bold text-neutral-800 mt-1">
-                {property.bathrooms ?? 1}{" "}
-                {(property.bathrooms ?? 1) === 1 ? "Bath" : "Baths"}
-              </p>
-            </div>
-            <div className="glass p-4 rounded-2xl border border-neutral-100">
-              <div className="flex items-center gap-2 text-neutral-400 text-xs font-semibold uppercase">
-                <Sofa className="w-4 h-4 text-brand-600" /> Furnishing
-              </div>
-              <p className="text-lg font-bold text-neutral-800 mt-1">
-                {formatFurnishing(property.furnishing)}
-              </p>
-            </div>
-            <div className="glass p-4 rounded-2xl border border-neutral-100">
-              <div className="flex items-center gap-2 text-neutral-400 text-xs font-semibold uppercase">
-                <Users className="w-4 h-4 text-brand-600" /> Preference
-              </div>
-              <p className="text-lg font-bold text-neutral-800 mt-1">
-                {formatTenantPreference(property.tenantPreference)}
-              </p>
-            </div>
-          </div>
-
-          <div className="prose prose-neutral max-w-none">
-            <h3 className="text-xl font-bold">About this property</h3>
-            <p className="text-neutral-600 leading-relaxed">
-              {property.description}
-            </p>
-          </div>
+          )}
         </div>
 
-        {/* RIGHT COLUMN: CONTACT & STATUS */}
-        <div className="space-y-6">
-          <div className="glass p-8 rounded-3xl sticky top-8 space-y-6 border border-neutral-100">
-            <div className="flex items-end justify-between gap-2">
-              <div className="flex items-end gap-1">
-                <span className="text-3xl font-bold">${property.price}</span>
-                <span className="text-neutral-500 pb-1">/ month</span>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full text-xs font-semibold capitalize ${
-                  property.availabilityStatus === "rented"
-                    ? "bg-amber-50 text-amber-700 border border-amber-200"
-                    : "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                }`}
-              >
-                {property.availabilityStatus || "available"}
-              </span>
-            </div>
-
-            <div
-              className={`flex items-center gap-2 p-3 rounded-xl text-sm font-semibold ${property.isApproved ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}
-            >
-              {property.isApproved ? (
-                <CheckCircle className="w-4 h-4" />
-              ) : (
-                <Clock className="w-4 h-4" />
-              )}
-              {property.isApproved
-                ? "Verified Listing"
-                : "Pending Verification"}
-            </div>
-
-            {/* Owner Contact Privacy Section */}
-            <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-100 space-y-2.5">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center">
-                  <User className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="text-xs text-neutral-400 font-medium">
-                    Listed By
-                  </p>
-                  <p className="text-sm font-bold text-neutral-800">
-                    {property.ownerId?.name || "Property Owner"}
-                  </p>
-                </div>
-              </div>
-
-              {property.canViewContact &&
-              (property.ownerId?.phone || property.ownerId?.email) ? (
-                <div className="pt-2 border-t border-neutral-200/70 space-y-1.5 text-sm">
-                  {property.ownerId?.phone && (
-                    <a
-                      href={`tel:${property.ownerId.phone}`}
-                      className="flex items-center gap-2 text-emerald-700 font-medium hover:underline"
-                    >
-                      <Phone className="w-4 h-4" /> {property.ownerId.phone}
-                    </a>
-                  )}
-                  {property.ownerId?.email && (
-                    <a
-                      href={`mailto:${property.ownerId.email}`}
-                      className="flex items-center gap-2 text-emerald-700 font-medium hover:underline break-all"
-                    >
-                      <Mail className="w-4 h-4 shrink-0" />{" "}
-                      {property.ownerId.email}
-                    </a>
-                  )}
-                </div>
-              ) : (
-                <div className="pt-2 border-t border-neutral-200/70 flex items-start gap-2 text-xs text-neutral-500">
-                  <Lock className="w-3.5 h-3.5 mt-0.5 shrink-0 text-neutral-400" />
-                  <span>
-                    Owner contact details unlock once your rental inquiry is
-                    accepted.
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <hr className="border-neutral-100" />
-
-            {/* Structured Inquiry Section */}
-            {inquiryFeedback && (
-              <div
-                className={`p-3 rounded-xl text-xs font-medium border ${
-                  inquiryFeedback.type === "success"
-                    ? "bg-green-50 text-green-700 border-green-200"
-                    : "bg-red-50 text-red-700 border-red-200"
-                }`}
-              >
-                {inquiryFeedback.text}
-              </div>
-            )}
-
-            {property.availabilityStatus !== "available" ? (
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-medium">
-                This property is currently marked as{" "}
-                <span className="font-bold capitalize">
-                  {property.availabilityStatus}
-                </span>{" "}
-                and is not accepting new inquiries.
-              </div>
-            ) : !user ? (
-              <Link
-                to="/login"
-                className="w-full btn-primary py-3.5 flex items-center justify-center gap-2 text-sm"
-              >
-                Sign in as Tenant to Send Inquiry
-              </Link>
-            ) : user.role !== "tenant" ? (
-              <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 text-neutral-600 text-xs font-medium">
-                {String(property.ownerId?._id || property.ownerId) ===
-                String(user.id)
-                  ? "This is your property listing."
-                  : "Only tenant accounts can submit rental inquiries."}
-              </div>
-            ) : activeInquiry ? (
-              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 space-y-1">
-                <p className="text-sm font-bold flex items-center gap-1.5">
-                  <CheckCircle className="w-4 h-4" />
-                  {activeInquiry.status === "accepted"
-                    ? "Inquiry Accepted!"
-                    : "Inquiry Already Submitted"}
-                </p>
-                <p className="text-xs text-emerald-700">
-                  {activeInquiry.status === "accepted"
-                    ? "The owner accepted your inquiry. You can view their contact details above."
-                    : "Your inquiry is currently pending owner review. Duplicate inquiries are disabled while active."}
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={handleInquiry} className="space-y-3.5">
-                <p className="text-sm font-bold text-neutral-800">
-                  Send Rental Inquiry
-                </p>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">
-                      Tenant Type
-                    </label>
-                    <select
-                      value={inquiryForm.tenantType}
-                      onChange={(e) =>
-                        setInquiryForm((prev) => ({
-                          ...prev,
-                          tenantType: e.target.value,
-                        }))
-                      }
-                      className="w-full p-2.5 rounded-xl border border-neutral-200 bg-white text-sm outline-none focus:ring-2 focus:ring-brand-500"
-                    >
-                      <option value="family">Family</option>
-                      <option value="bachelor">Bachelor</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">
-                      Occupants
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={20}
-                      required
-                      value={inquiryForm.occupantsCount}
-                      onChange={(e) =>
-                        setInquiryForm((prev) => ({
-                          ...prev,
-                          occupantsCount: e.target.value,
-                        }))
-                      }
-                      className="w-full p-2.5 rounded-xl border border-neutral-200 text-sm outline-none focus:ring-2 focus:ring-brand-500"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-600 mb-1">
-                    Preferred Move-in Date
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={inquiryForm.moveInDate}
-                    onChange={(e) =>
-                      setInquiryForm((prev) => ({
-                        ...prev,
-                        moveInDate: e.target.value,
-                      }))
-                    }
-                    className="w-full p-2.5 rounded-xl border border-neutral-200 text-sm outline-none focus:ring-2 focus:ring-brand-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-600 mb-1">
-                    Occupation
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={100}
-                    placeholder="e.g., IT Engineer, Bank Employee, Student"
-                    value={inquiryForm.occupation}
-                    onChange={(e) =>
-                      setInquiryForm((prev) => ({
-                        ...prev,
-                        occupation: e.target.value,
-                      }))
-                    }
-                    className="w-full p-2.5 rounded-xl border border-neutral-200 text-sm outline-none focus:ring-2 focus:ring-brand-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-600 mb-1">
-                    Message to Owner
-                  </label>
-                  <textarea
-                    required
-                    minLength={5}
-                    maxLength={1000}
-                    placeholder="Introduce yourself and share any questions..."
-                    className="w-full p-3 rounded-2xl border border-neutral-200 text-sm focus:ring-2 focus:ring-brand-500 outline-none resize-none"
-                    rows={4}
-                    value={inquiryForm.message}
-                    onChange={(e) =>
-                      setInquiryForm((prev) => ({
-                        ...prev,
-                        message: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={sending || Boolean(activeInquiry)}
-                  className="w-full btn-primary py-3.5 flex items-center justify-center gap-2 disabled:opacity-60"
+        {/* 2-Column Desktop Bento Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
+          {/* LEFT COLUMN */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Header & Price Card */}
+            <div className="bg-white rounded-2xl border border-stone-200/90 p-6 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
+                    isRented || isSold
+                      ? "bg-stone-100 text-slate-700 border border-stone-200"
+                      : "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                  }`}
                 >
-                  {sending ? (
-                    <Loader2 className="animate-spin w-5 h-5" />
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4" /> Send Inquiry
-                    </>
-                  )}
-                </button>
-              </form>
-            )}
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      isRented || isSold ? "bg-slate-400" : "bg-emerald-600"
+                    }`}
+                  />
+                  {isRented
+                    ? "Currently Rented"
+                    : isSold
+                    ? "Sold"
+                    : "Available Now"}
+                </span>
 
-            {/* Schedule a Property Visit Card (Tenants + Available Property) */}
-            {user?.role === "tenant" &&
-              property.availabilityStatus === "available" && (
-                <>
-                  <hr className="border-neutral-100" />
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-bold text-neutral-800">
-                      <Calendar className="w-4 h-4 text-brand-600" />
-                      Schedule a Property Visit
-                    </div>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-2xl sm:text-3xl font-extrabold text-slate-900 tabular-nums">
+                    ${property.price}
+                  </span>
+                  <span className="text-sm text-slate-500">/ month</span>
+                </div>
+              </div>
 
-                    {visitFeedback && (
-                      <div
-                        className={`p-3 rounded-xl text-xs font-medium border ${
-                          visitFeedback.type === "success"
-                            ? "bg-green-50 text-green-700 border-green-200"
-                            : "bg-red-50 text-red-700 border-red-200"
+              <div>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                  {property.title}
+                </h1>
+                <div className="flex items-center gap-2 text-slate-500 text-sm mt-2">
+                  <MapPin className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{property.location}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Tier-2 Specification Bento Grid */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-xs">
+                <div className="flex items-center gap-1.5 text-slate-400 text-xs font-semibold uppercase tracking-wide">
+                  <BedDouble className="w-4 h-4 text-emerald-600" />
+                  Bedrooms
+                </div>
+                <p className="text-base font-bold text-slate-900 mt-1.5">
+                  {property.bedrooms ?? 1} BHK
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-xs">
+                <div className="flex items-center gap-1.5 text-slate-400 text-xs font-semibold uppercase tracking-wide">
+                  <Bath className="w-4 h-4 text-emerald-600" />
+                  Bathrooms
+                </div>
+                <p className="text-base font-bold text-slate-900 mt-1.5">
+                  {property.bathrooms ?? 1}{" "}
+                  {(property.bathrooms ?? 1) === 1 ? "Bath" : "Baths"}
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-xs">
+                <div className="flex items-center gap-1.5 text-slate-400 text-xs font-semibold uppercase tracking-wide">
+                  <Sofa className="w-4 h-4 text-emerald-600" />
+                  Furnishing
+                </div>
+                <p className="text-base font-bold text-slate-900 mt-1.5">
+                  {formatFurnishing(property.furnishing)}
+                </p>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-stone-200/90 p-4 shadow-xs">
+                <div className="flex items-center gap-1.5 text-slate-400 text-xs font-semibold uppercase tracking-wide">
+                  <Users className="w-4 h-4 text-emerald-600" />
+                  Preferred Tenant
+                </div>
+                <p className="text-base font-bold text-slate-900 mt-1.5">
+                  {formatTenantPreference(property.tenantPreference)}
+                </p>
+              </div>
+            </div>
+
+            {/* Description Card */}
+            <div className="bg-white rounded-2xl border border-stone-200/90 p-6 shadow-xs space-y-3">
+              <h2 className="text-lg font-bold text-slate-900">
+                About This Property
+              </h2>
+              <p className="text-sm sm:text-base text-slate-600 leading-relaxed whitespace-pre-line">
+                {property.description}
+              </p>
+            </div>
+          </div>
+
+          {/* RIGHT STICKY ACTION SIDEBAR */}
+          <div className="lg:col-span-5">
+            <div className="lg:sticky lg:top-24 space-y-5">
+              {/* Owner Contact Privacy Card */}
+              <div className="bg-white rounded-2xl border border-stone-200/90 p-5 shadow-xs space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-800 font-bold text-base flex items-center justify-center shrink-0">
+                    {ownerInitial}
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">
+                      {ownerName}
+                    </p>
+                    <p className="text-xs font-medium text-emerald-700 flex items-center gap-1 mt-0.5">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Verified Property Owner
+                    </p>
+                  </div>
+                </div>
+
+                {property.canViewContact &&
+                (property.ownerId?.phone || property.ownerId?.email) ? (
+                  <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 p-3.5 space-y-2 text-sm">
+                    {property.ownerId?.phone && (
+                      <a
+                        href={`tel:${property.ownerId.phone}`}
+                        className="flex items-center gap-2 text-emerald-800 font-semibold hover:underline"
+                      >
+                        <Phone className="w-4 h-4 shrink-0" />
+                        {property.ownerId.phone}
+                      </a>
+                    )}
+                    {property.ownerId?.email && (
+                      <a
+                        href={`mailto:${property.ownerId.email}`}
+                        className="flex items-center gap-2 text-emerald-800 font-semibold hover:underline break-all"
+                      >
+                        <Mail className="w-4 h-4 shrink-0" />
+                        {property.ownerId.email}
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-stone-50 border border-stone-200/80 p-3.5 flex items-start gap-2.5 text-xs text-slate-600 leading-relaxed">
+                    <Lock className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>
+                      Owner phone &amp; email unlock automatically once your
+                      rental inquiry is accepted.
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Tabbed Tenant Action Console */}
+              <div className="bg-white rounded-2xl border border-stone-200/90 p-5 sm:p-6 shadow-xs space-y-5">
+                {property.availabilityStatus !== "available" ? (
+                  <div className="p-4 rounded-xl bg-stone-100 border border-stone-200 text-slate-700 text-sm font-medium">
+                    This property is currently marked as{" "}
+                    <span className="font-bold capitalize">
+                      {property.availabilityStatus}
+                    </span>
+                    .
+                  </div>
+                ) : !user ? (
+                  <div className="space-y-4 text-center py-2">
+                    <p className="text-sm text-slate-600">
+                      Log in as a tenant to send an inquiry or book a visit
+                    </p>
+                    <Link
+                      to="/login"
+                      className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs transition-all"
+                    >
+                      Log In to Continue
+                    </Link>
+                  </div>
+                ) : user.role !== "tenant" ? (
+                  <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 text-slate-600 text-xs font-medium text-center">
+                    {String(property.ownerId?._id || property.ownerId) ===
+                    String(user.id)
+                      ? "Viewing your own listing as Owner"
+                      : "Viewing listing as Owner/Admin"}
+                  </div>
+                ) : (
+                  <>
+                    {/* 2-Button Segmented Control */}
+                    <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-stone-100 border border-stone-200/60">
+                      <button
+                        type="button"
+                        onClick={() => setActiveActionTab("inquiry")}
+                        className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          activeActionTab === "inquiry"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
                         }`}
                       >
-                        {visitFeedback.text}
-                      </div>
-                    )}
+                        1. Send Rental Inquiry
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveActionTab("visit")}
+                        className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          activeActionTab === "visit"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        2. Schedule Visit
+                      </button>
+                    </div>
 
-                    {activeVisit ? (
-                      <div className="p-4 rounded-2xl bg-blue-50/80 border border-blue-200 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-blue-900">
-                            Active Visit Request
-                          </span>
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
-                              activeVisit.status === "confirmed"
-                                ? "bg-green-100 text-green-700"
-                                : activeVisit.status === "rescheduled"
-                                ? "bg-purple-100 text-purple-700"
-                                : "bg-amber-100 text-amber-700"
+                    {/* Tab 1: Inquiry */}
+                    {activeActionTab === "inquiry" && (
+                      <div className="space-y-4">
+                        {inquiryFeedback && (
+                          <div
+                            className={`p-3 rounded-xl text-xs font-medium border ${
+                              inquiryFeedback.type === "success"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-red-50 text-red-700 border-red-200"
                             }`}
                           >
-                            {activeVisit.status}
-                          </span>
-                        </div>
-                        <p className="text-xs text-blue-800">
-                          {new Date(activeVisit.requestedDate).toLocaleDateString()} ·{" "}
-                          {activeVisit.timeSlot}
-                        </p>
-                        {activeVisit.status === "rescheduled" &&
-                          activeVisit.proposedDate && (
-                            <p className="text-xs text-purple-800 font-medium">
-                              Owner proposed:{" "}
-                              {new Date(activeVisit.proposedDate).toLocaleDateString()}{" "}
-                              · {activeVisit.proposedTimeSlot}{" "}
-                              <Link
-                                to="/dashboard"
-                                className="underline font-bold ml-1"
-                              >
-                                Respond in Dashboard
-                              </Link>
+                            {inquiryFeedback.text}
+                          </div>
+                        )}
+
+                        {activeInquiry ? (
+                          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 space-y-1.5">
+                            <p className="text-sm font-bold flex items-center gap-1.5">
+                              <CheckCircle className="w-4 h-4" />
+                              {activeInquiry.status === "accepted"
+                                ? "Inquiry Accepted!"
+                                : "Inquiry Already Submitted"}
                             </p>
-                          )}
+                            <p className="text-xs text-emerald-700 leading-relaxed">
+                              {activeInquiry.status === "accepted"
+                                ? "The owner accepted your inquiry. You can view their contact details above."
+                                : "Your inquiry is currently pending owner review. Duplicate inquiries are disabled while active."}
+                            </p>
+                          </div>
+                        ) : (
+                          <form onSubmit={handleInquiry} className="space-y-3.5">
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                                  Tenant Type
+                                </label>
+                                <select
+                                  value={inquiryForm.tenantType}
+                                  onChange={(e) =>
+                                    setInquiryForm((prev) => ({
+                                      ...prev,
+                                      tenantType: e.target.value,
+                                    }))
+                                  }
+                                  className={inputClass}
+                                >
+                                  <option value="family">Family</option>
+                                  <option value="bachelor">Bachelor</option>
+                                </select>
+                              </div>
+
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                                  Occupants
+                                </label>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={20}
+                                  required
+                                  value={inquiryForm.occupantsCount}
+                                  onChange={(e) =>
+                                    setInquiryForm((prev) => ({
+                                      ...prev,
+                                      occupantsCount: e.target.value,
+                                    }))
+                                  }
+                                  className={inputClass}
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                                Preferred Move-in Date
+                              </label>
+                              <input
+                                type="date"
+                                required
+                                value={inquiryForm.moveInDate}
+                                onChange={(e) =>
+                                  setInquiryForm((prev) => ({
+                                    ...prev,
+                                    moveInDate: e.target.value,
+                                  }))
+                                }
+                                className={inputClass}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                                Occupation
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={100}
+                                placeholder="e.g., IT Engineer, Bank Employee, Student"
+                                value={inquiryForm.occupation}
+                                onChange={(e) =>
+                                  setInquiryForm((prev) => ({
+                                    ...prev,
+                                    occupation: e.target.value,
+                                  }))
+                                }
+                                className={inputClass}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                                Message to Owner
+                              </label>
+                              <textarea
+                                required
+                                minLength={5}
+                                maxLength={1000}
+                                placeholder="Introduce yourself and share any questions..."
+                                className={`${inputClass} resize-none`}
+                                rows={4}
+                                value={inquiryForm.message}
+                                onChange={(e) =>
+                                  setInquiryForm((prev) => ({
+                                    ...prev,
+                                    message: e.target.value,
+                                  }))
+                                }
+                              />
+                            </div>
+
+                            <button
+                              type="submit"
+                              disabled={sending || Boolean(activeInquiry)}
+                              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                            >
+                              {sending ? (
+                                <Loader2 className="animate-spin w-4 h-4" />
+                              ) : (
+                                <>
+                                  <Send className="w-4 h-4" /> Send Inquiry
+                                </>
+                              )}
+                            </button>
+                          </form>
+                        )}
                       </div>
-                    ) : (
-                      <form onSubmit={handleScheduleVisit} className="space-y-3">
-                        <div>
-                          <label className="block text-xs font-semibold text-neutral-600 mb-1">
-                            Preferred Visit Date
-                          </label>
-                          <input
-                            type="date"
-                            required
-                            min={getTodayDateString()}
-                            value={visitForm.requestedDate}
-                            onChange={(e) =>
-                              setVisitForm((prev) => ({
-                                ...prev,
-                                requestedDate: e.target.value,
-                              }))
-                            }
-                            className="w-full p-2.5 rounded-xl border border-neutral-200 text-sm outline-none focus:ring-2 focus:ring-brand-500"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-semibold text-neutral-600 mb-1">
-                            Time Slot
-                          </label>
-                          <select
-                            value={visitForm.timeSlot}
-                            onChange={(e) =>
-                              setVisitForm((prev) => ({
-                                ...prev,
-                                timeSlot: e.target.value,
-                              }))
-                            }
-                            className="w-full p-2.5 rounded-xl border border-neutral-200 bg-white text-sm outline-none focus:ring-2 focus:ring-brand-500"
-                          >
-                            {TIME_SLOTS.map((slot) => (
-                              <option key={slot} value={slot}>
-                                {slot}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <button
-                          type="submit"
-                          disabled={schedulingVisit}
-                          className="w-full btn-secondary py-3 flex items-center justify-center gap-2 text-sm border-brand-200 text-brand-700 hover:bg-brand-50 disabled:opacity-60"
-                        >
-                          {schedulingVisit ? (
-                            <Loader2 className="animate-spin w-4 h-4" />
-                          ) : (
-                            <>
-                              <Calendar className="w-4 h-4" /> Request Property Visit
-                            </>
-                          )}
-                        </button>
-                      </form>
                     )}
-                  </div>
-                </>
-              )}
 
-            <button
-              onClick={() => setShowReportModal(true)}
-              className="w-full text-sm text-neutral-400 hover:text-red-500 flex items-center justify-center gap-2 transition-colors"
-            >
-              <AlertTriangle className="w-4 h-4" /> Report this listing
-            </button>
+                    {/* Tab 2: Visit */}
+                    {activeActionTab === "visit" && (
+                      <div className="space-y-4">
+                        {visitFeedback && (
+                          <div
+                            className={`p-3 rounded-xl text-xs font-medium border ${
+                              visitFeedback.type === "success"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-red-50 text-red-700 border-red-200"
+                            }`}
+                          >
+                            {visitFeedback.text}
+                          </div>
+                        )}
+
+                        {activeVisit ? (
+                          <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-slate-900">
+                                Active Visit Request
+                              </span>
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                                  activeVisit.status === "confirmed"
+                                    ? "bg-emerald-100 text-emerald-700"
+                                    : activeVisit.status === "rescheduled"
+                                    ? "bg-purple-100 text-purple-700"
+                                    : "bg-amber-100 text-amber-700"
+                                }`}
+                              >
+                                {activeVisit.status}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-700">
+                              {new Date(
+                                activeVisit.requestedDate
+                              ).toLocaleDateString()}{" "}
+                              &middot; {activeVisit.timeSlot}
+                            </p>
+                            {activeVisit.status === "rescheduled" &&
+                              activeVisit.proposedDate && (
+                                <p className="text-xs text-purple-800 font-medium">
+                                  Owner proposed:{" "}
+                                  {new Date(
+                                    activeVisit.proposedDate
+                                  ).toLocaleDateString()}{" "}
+                                  &middot; {activeVisit.proposedTimeSlot}{" "}
+                                  <Link
+                                    to="/dashboard"
+                                    className="underline font-bold ml-1"
+                                  >
+                                    Respond in Dashboard
+                                  </Link>
+                                </p>
+                              )}
+                          </div>
+                        ) : (
+                          <form
+                            onSubmit={handleScheduleVisit}
+                            className="space-y-3.5"
+                          >
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                                Preferred Visit Date
+                              </label>
+                              <input
+                                type="date"
+                                required
+                                min={getTodayDateString()}
+                                value={visitForm.requestedDate}
+                                onChange={(e) =>
+                                  setVisitForm((prev) => ({
+                                    ...prev,
+                                    requestedDate: e.target.value,
+                                  }))
+                                }
+                                className={inputClass}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                                Time Slot
+                              </label>
+                              <select
+                                value={visitForm.timeSlot}
+                                onChange={(e) =>
+                                  setVisitForm((prev) => ({
+                                    ...prev,
+                                    timeSlot: e.target.value,
+                                  }))
+                                }
+                                className={inputClass}
+                              >
+                                {TIME_SLOTS.map((slot) => (
+                                  <option key={slot} value={slot}>
+                                    {slot}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <button
+                              type="submit"
+                              disabled={schedulingVisit}
+                              className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                            >
+                              {schedulingVisit ? (
+                                <Loader2 className="animate-spin w-4 h-4" />
+                              ) : (
+                                <>
+                                  <Calendar className="w-4 h-4" /> Request
+                                  Property Visit
+                                </>
+                              )}
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowReportModal(true)}
+                className="w-full text-xs font-medium text-slate-400 hover:text-red-600 flex items-center justify-center gap-1.5 py-2 transition-colors cursor-pointer"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" /> Report this listing
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Report Modal */}
       {showReportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl p-8 max-w-md w-full space-y-6 relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl border border-stone-200 p-6 sm:p-8 max-w-md w-full space-y-5 relative shadow-xl">
             <button
+              type="button"
               onClick={() => setShowReportModal(false)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-600"
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 cursor-pointer"
             >
-              <XCircle />
+              <XCircle className="w-5 h-5" />
             </button>
-            <h2 className="text-2xl font-bold text-red-600">Report Listing</h2>
+            <h2 className="text-xl font-bold text-red-600">Report Listing</h2>
             <form onSubmit={handleReport} className="space-y-4">
               <input
                 type="text"
                 placeholder="Subject (e.g., Wrong location)"
                 required
-                className="w-full p-3 rounded-xl border border-neutral-200"
+                className={inputClass}
                 onChange={(e) =>
                   setReportData({ ...reportData, subject: e.target.value })
                 }
@@ -811,7 +1010,7 @@ const PropertyDetail = () => {
               <textarea
                 placeholder="Describe the issue..."
                 required
-                className="w-full p-3 rounded-xl border border-neutral-200"
+                className={`${inputClass} resize-none`}
                 rows={4}
                 onChange={(e) =>
                   setReportData({ ...reportData, message: e.target.value })
@@ -819,7 +1018,7 @@ const PropertyDetail = () => {
               />
               <button
                 type="submit"
-                className="w-full bg-red-600 text-white py-3 rounded-xl font-bold hover:bg-red-700"
+                className="w-full bg-red-600 text-white py-3 rounded-xl text-sm font-semibold hover:bg-red-700 transition-colors cursor-pointer"
               >
                 Submit Report
               </button>
