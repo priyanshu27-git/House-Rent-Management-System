@@ -271,4 +271,49 @@ router.patch(
   }
 );
 
+// Tenant withdraws/cancels a pending inquiry
+router.patch(
+  "/:id/cancel",
+  authenticate,
+  authorize(["tenant"]),
+  validateObjectId("id"),
+  async (req, res) => {
+    try {
+      const inquiry = await Inquiry.findById(req.params.id);
+      if (!inquiry) {
+        return res.status(404).json({
+          success: false,
+          message: "Inquiry not found",
+        });
+      }
+
+      const tenantId = (inquiry.tenantId || inquiry.userId)?.toString();
+      if (tenantId !== req.user.id) {
+        return res.status(403).json({
+          success: false,
+          message: "Unauthorized to withdraw this inquiry",
+        });
+      }
+
+      if (inquiry.status !== "pending") {
+        return res.status(400).json({
+          success: false,
+          message: "Only pending inquiries can be withdrawn",
+        });
+      }
+
+      inquiry.status = "closed";
+      await inquiry.save();
+
+      return res.status(200).json({
+        success: true,
+        message: "Inquiry withdrawn",
+        inquiry,
+      });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
 export default router;

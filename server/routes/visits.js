@@ -322,4 +322,48 @@ router.patch(
   }
 );
 
+// Tenant cancels a pending or rescheduled visit
+router.patch(
+  "/:id/cancel",
+  authenticate,
+  authorize(["tenant"]),
+  validateObjectId("id"),
+  async (req, res) => {
+    try {
+      const visit = await Visit.findById(req.params.id);
+      if (!visit) {
+        return res.status(404).json({
+          success: false,
+          message: "Visit not found",
+        });
+      }
+
+      if (visit.tenantId.toString() !== req.user.id) {
+        return res.status(403).json({
+          success: false,
+          message: "Unauthorized to cancel this visit",
+        });
+      }
+
+      if (!["pending", "rescheduled"].includes(visit.status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Only pending or rescheduled visits can be cancelled",
+        });
+      }
+
+      visit.status = "cancelled";
+      await visit.save();
+
+      return res.status(200).json({
+        success: true,
+        message: "Visit cancelled",
+        visit,
+      });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  }
+);
+
 export default router;

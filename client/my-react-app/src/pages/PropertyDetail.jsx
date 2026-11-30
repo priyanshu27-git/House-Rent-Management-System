@@ -26,6 +26,8 @@ import {
   ArrowLeft,
   ShieldCheck,
   Building2,
+  Share2,
+  Check,
 } from "lucide-react";
 
 const TIME_SLOTS = [
@@ -84,8 +86,16 @@ const PropertyDetail = () => {
 
   const [currentImage, setCurrentImage] = useState(0);
   const [isFavorited, setIsFavorited] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportData, setReportData] = useState({ subject: "", message: "" });
+
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.href).then(() => {
+      setCopiedShare(true);
+      setTimeout(() => setCopiedShare(false), 2000);
+    });
+  };
 
   useEffect(() => {
     const fetchProperty = async () => {
@@ -392,20 +402,45 @@ const PropertyDetail = () => {
             Back to Available Homes
           </Link>
 
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
-              property.isApproved
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                : "bg-amber-50 text-amber-700 border border-amber-200/80"
-            }`}
-          >
-            {property.isApproved ? (
-              <CheckCircle className="w-3.5 h-3.5" />
-            ) : (
-              <Clock className="w-3.5 h-3.5" />
-            )}
-            {property.isApproved ? "Verified Listing" : "Pending Verification"}
-          </span>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleShare}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                copiedShare
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-stone-50 hover:bg-stone-100 text-slate-600 hover:text-slate-900 border-stone-200"
+              }`}
+              title="Share property link"
+            >
+              {copiedShare ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Share Property</span>
+                </>
+              )}
+            </button>
+
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
+                property.isApproved
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                  : "bg-amber-50 text-amber-700 border border-amber-200/80"
+              }`}
+            >
+              {property.isApproved ? (
+                <CheckCircle className="w-3.5 h-3.5" />
+              ) : (
+                <Clock className="w-3.5 h-3.5" />
+              )}
+              {property.isApproved ? "Verified Listing" : "Pending Verification"}
+            </span>
+          </div>
         </div>
       </div>
 

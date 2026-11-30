@@ -154,7 +154,7 @@ const visitSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    enum: ["pending", "confirmed", "rescheduled", "rejected", "completed"],
+    enum: ["pending", "confirmed", "rescheduled", "rejected", "completed", "cancelled"],
     default: "pending",
   },
   ownerNote: { type: String, trim: true },

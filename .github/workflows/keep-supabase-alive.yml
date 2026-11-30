@@ -1,0 +1,40 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    - cron: "0 9 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    name: Ping Supabase REST API
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API endpoint
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::SUPABASE_URL or SUPABASE_ANON_KEY secret is not configured."
+            exit 1
+          fi
+
+          # Strip any trailing slashes from SUPABASE_URL
+          BASE_URL="${SUPABASE_URL%/}"
+          TARGET_URL="${BASE_URL}/rest/v1/"
+
+          echo "Pinging ${TARGET_URL}..."
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            "${TARGET_URL}")
+
+          echo "Supabase responded with HTTP status: ${STATUS}"
+
+          if [ "${STATUS}" = "000" ] || [ "${STATUS}" -ge 500 ]; then
+            echo "::error::Supabase keep-alive ping failed with HTTP ${STATUS}."
+            exit 1
+          fi
+
+          echo "Keep-alive ping successful (HTTP ${STATUS}). Supabase project is active."

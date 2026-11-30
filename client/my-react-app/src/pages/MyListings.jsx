@@ -12,6 +12,8 @@ import {
   ExternalLink,
   Edit,
   Building2,
+  Share2,
+  Check,
 } from "lucide-react";
 import { formatINR } from "../utils/formatters";
 
@@ -19,10 +21,23 @@ const MyListings = () => {
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [togglingIds, setTogglingIds] = useState({});
+  const [copiedId, setCopiedId] = useState(null);
 
   useEffect(() => {
     fetchMyListings();
   }, []);
+
+  const handleShareLink = (e, propId) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const url = `${window.location.origin}/properties/${propId}`;
+    navigator.clipboard.writeText(url).then(() => {
+      setCopiedId(propId);
+      setTimeout(() => {
+        setCopiedId((curr) => (curr === propId ? null : curr));
+      }, 2000);
+    });
+  };
 
   const fetchMyListings = async () => {
     try {
@@ -276,8 +291,33 @@ const MyListings = () => {
                     </button>
                   </div>
 
-                  {/* Separate Edit and Delete actions */}
+                  {/* Actions: Share, Edit, Delete */}
                   <div className="flex items-center gap-1.5">
+                    {prop.isApproved && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleShareLink(e, prop._id)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
+                          copiedId === prop._id
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-white hover:bg-stone-100 text-slate-600 hover:text-slate-900 border-stone-200"
+                        }`}
+                        title="Share Listing Link"
+                      >
+                        {copiedId === prop._id ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Link Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Share2 className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Share Link</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+
                     <Link
                       to={`/edit-property/${prop._id}`}
                       className="p-2 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-xl transition-all"

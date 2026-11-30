@@ -430,4 +430,97 @@ describe("HouseHunt API Integration Suite", () => {
     const visitBAfter = await Visit.findById(visitBId);
     expect(visitBAfter.status).toBe("pending");
   });
+
+  it("7. Tenant Inquiry Withdrawal & Visit Cancellation Security: cancels own records and protects with 403 on cross-tenant attempts", async () => {
+    const owner = await registerAndLogin({
+      name: "Owner Test Seven",
+      email: "owner7@test.com",
+      role: "owner",
+    });
+    const tenantA = await registerAndLogin({
+      name: "Tenant Seven A",
+      email: "tenant7a@test.com",
+      role: "tenant",
+    });
+    const tenantB = await registerAndLogin({
+      name: "Tenant Seven B",
+      email: "tenant7b@test.com",
+      role: "tenant",
+    });
+    const adminToken = await createAdminAndLogin();
+    const propId = await createAndApproveProperty(owner.token, adminToken);
+
+    // Tenant A creates a pending inquiry on an approved listing
+    const inquiryRes = await request(app)
+      .post("/api/inquiries")
+      .set("Authorization", `Bearer ${tenantA.token}`)
+      .send({
+        propertyId: propId,
+        tenantType: "family",
+        occupantsCount: 2,
+        moveInDate: getFutureDateISO(7),
+        occupation: "Engineer",
+        message: "Interested in renting this property.",
+      });
+    expect(inquiryRes.status).toBe(201);
+    const inquiryId = inquiryRes.body.inquiry._id;
+
+    // Tenant A creates a pending visit on an approved listing
+    const visitRes = await request(app)
+      .post("/api/visits")
+      .set("Authorization", `Bearer ${tenantA.token}`)
+      .send({
+        propertyId: propId,
+        requestedDate: getFutureDateISO(5),
+        timeSlot: "Afternoon (12 PM - 4 PM)",
+      });
+    expect(visitRes.status).toBe(201);
+    const visitId = visitRes.body.visit._id;
+
+    // Tenant B attempts to call PATCH /api/inquiries/:id/cancel on Tenant A's inquiry -> 403 Forbidden
+    const crossCancelInquiryRes = await request(app)
+      .patch(`/api/inquiries/${inquiryId}/cancel`)
+      .set("Authorization", `Bearer ${tenantB.token}`)
+      .send({});
+    expect(crossCancelInquiryRes.status).toBe(403);
+
+    // Tenant B attempts to call PATCH /api/visits/:id/cancel on Tenant A's visit -> 403 Forbidden
+    const crossCancelVisitRes = await request(app)
+      .patch(`/api/visits/${visitId}/cancel`)
+      .set("Authorization", `Bearer ${tenantB.token}`)
+      .send({});
+    expect(crossCancelVisitRes.status).toBe(403);
+
+    // Tenant A calls PATCH /api/inquiries/:id/cancel -> 200, status becomes "closed"
+    const cancelInquiryRes = await request(app)
+      .patch(`/api/inquiries/${inquiryId}/cancel`)
+      .set("Authorization", `Bearer ${tenantA.token}`)
+      .send({});
+    expect(cancelInquiryRes.status).toBe(200);
+    expect(cancelInquiryRes.body.inquiry.status).toBe("closed");
+
+    const inquiryAfter = await Inquiry.findById(inquiryId);
+    expect(inquiryAfter.status).toBe("closed");
+
+    // Tenant A calls PATCH /api/visits/:id/cancel -> 200, status becomes "cancelled"
+    const cancelVisitRes = await request(app)
+      .patch(`/api/visits/${visitId}/cancel`)
+      .set("Authorization", `Bearer ${tenantA.token}`)
+      .send({});
+    expect(cancelVisitRes.status).toBe(200);
+    expect(cancelVisitRes.body.visit.status).toBe("cancelled");
+
+    const visitAfter = await Visit.findById(visitId);
+    expect(visitAfter.status).toBe("cancelled");
+
+    // Calling PATCH /api/visits/:id/cancel a second time on the already-cancelled visit -> rejected with 400
+    const cancelAgainRes = await request(app)
+      .patch(`/api/visits/${visitId}/cancel`)
+      .set("Authorization", `Bearer ${tenantA.token}`)
+      .send({});
+    expect(cancelAgainRes.status).toBe(400);
+    expect(cancelAgainRes.body.message).toBe(
+      "Only pending or rescheduled visits can be cancelled"
+    );
+  });
 });

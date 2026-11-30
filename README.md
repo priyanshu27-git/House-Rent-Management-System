@@ -139,3 +139,12 @@ npm test
 4. **Availability Toggle Without Losing Approval:** `rented` hides approved properties and restoring `available` makes them live immediately without re-approval.
 5. **Cross-Owner Inquiry Authorization Protection:** Prevents Owner B from updating Owner A's inquiries (`403 Forbidden`).
 6. **Visit Scheduling & Double-Booking Conflict Prevention:** Blocks confirming a second visit on the same property, date, and time slot (`409 Conflict`).
+7. **Tenant Inquiry Withdrawal & Visit Cancellation Security:** Allows tenants to withdraw pending inquiries and cancel visits while enforcing `403` cross-tenant isolation and duplicate cancellation guards.
+
+---
+
+## Deployment & Maintenance
+
+- **Supabase Keep-Alive Workflow:** Free-tier Supabase projects automatically pause after 7 days of inactivity; a lightweight GitHub Actions workflow (`.github/workflows/keep-supabase-alive.yml`) pings `/rest/v1/` every 3 days.
+- Configure repository secrets `SUPABASE_URL` (e.g. `https://<ref>.supabase.co`) and `SUPABASE_ANON_KEY` under GitHub **Settings → Secrets and variables → Actions** to enable automated keep-alive pings.
+- The workflow triggers on schedule (`0 9 */3 * *`) or manual dispatch, exiting non-zero only on connection failure (HTTP `000`) or server errors (`>= 500`).

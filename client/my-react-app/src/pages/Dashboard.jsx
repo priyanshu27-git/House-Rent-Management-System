@@ -54,6 +54,7 @@ const getStatusBadgeClass = (status) => {
       return "bg-amber-50 text-amber-700 border border-amber-200";
     case "rejected":
     case "closed":
+    case "cancelled":
       return "bg-stone-100 text-slate-600 border border-stone-200";
     default:
       return "bg-amber-50 text-amber-700 border border-amber-200";
@@ -321,6 +322,64 @@ const Dashboard = () => {
       alert(
         err.response?.data?.message || "Failed to respond to rescheduled visit"
       );
+    } finally {
+      setUpdatingVisitId(null);
+    }
+  };
+
+  const handleCancelInquiry = async (inquiryId) => {
+    if (updatingInquiryId) return;
+    setUpdatingInquiryId(inquiryId);
+    try {
+      const token = localStorage.getItem("token");
+      const config = { headers: { Authorization: `Bearer ${token}` } };
+      const res = await API.patch(
+        `/api/inquiries/${inquiryId}/cancel`,
+        {},
+        config
+      );
+      const updated = res.data?.inquiry;
+
+      setData((prev) => ({
+        ...prev,
+        inquiries: prev.inquiries.map((inq) =>
+          inq._id === inquiryId || inq.id === inquiryId
+            ? {
+                ...inq,
+                status: updated?.status || "closed",
+              }
+            : inq
+        ),
+      }));
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to withdraw inquiry");
+    } finally {
+      setUpdatingInquiryId(null);
+    }
+  };
+
+  const handleCancelVisit = async (visitId) => {
+    if (updatingVisitId) return;
+    setUpdatingVisitId(visitId);
+    try {
+      const token = localStorage.getItem("token");
+      const config = { headers: { Authorization: `Bearer ${token}` } };
+      const res = await API.patch(`/api/visits/${visitId}/cancel`, {}, config);
+      const updated = res.data?.visit;
+
+      setData((prev) => ({
+        ...prev,
+        visits: prev.visits.map((v) =>
+          v._id === visitId
+            ? {
+                ...v,
+                status: updated?.status || "cancelled",
+              }
+            : v
+        ),
+      }));
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to cancel visit");
     } finally {
       setUpdatingVisitId(null);
     }
@@ -1011,15 +1070,30 @@ const Dashboard = () => {
                               </div>
                             </div>
                           ) : inq.status === "pending" ? (
-                            <div className="flex items-center gap-1.5 text-xs text-slate-500">
-                              <Lock className="w-3.5 h-3.5 text-slate-400" />
-                              <span>
-                                Owner phone &amp; email will unlock once{" "}
-                                <span className="font-semibold text-slate-700">
-                                  {inq.ownerName || "the owner"}
-                                </span>{" "}
-                                accepts your inquiry.
-                              </span>
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-slate-500 pt-1">
+                              <div className="flex items-center gap-1.5">
+                                <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                <span>
+                                  Owner phone &amp; email will unlock once{" "}
+                                  <span className="font-semibold text-slate-700">
+                                    {inq.ownerName || "the owner"}
+                                  </span>{" "}
+                                  accepts your inquiry.
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={isUpdating}
+                                onClick={() => handleCancelInquiry(inq._id || inq.id)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-red-50 text-slate-600 hover:text-red-700 border border-stone-200 hover:border-red-200 text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 self-start sm:self-auto shrink-0"
+                              >
+                                {isUpdating ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <X className="w-3.5 h-3.5" />
+                                )}
+                                Withdraw Inquiry
+                              </button>
                             </div>
                           ) : null}
                         </div>
@@ -1313,12 +1387,30 @@ const Dashboard = () => {
                       {/* Tenant View */}
                       {user?.role === "tenant" && (
                         <div className="space-y-3 pt-2 border-t border-stone-100">
-                          <p className="text-xs text-slate-500">
-                            Owner:{" "}
-                            <span className="font-semibold text-slate-700">
-                              {visit.ownerId?.name || "Property Owner"}
-                            </span>
-                          </p>
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <p className="text-xs text-slate-500">
+                              Owner:{" "}
+                              <span className="font-semibold text-slate-700">
+                                {visit.ownerId?.name || "Property Owner"}
+                              </span>
+                            </p>
+
+                            {["pending", "rescheduled"].includes(visit.status) && (
+                              <button
+                                type="button"
+                                disabled={isUpdating}
+                                onClick={() => handleCancelVisit(visit._id)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-red-50 text-slate-600 hover:text-red-700 border border-stone-200 hover:border-red-200 text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 self-start sm:self-auto shrink-0"
+                              >
+                                {isUpdating ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <X className="w-3.5 h-3.5" />
+                                )}
+                                Cancel Visit
+                              </button>
+                            )}
+                          </div>
 
                           {visit.status === "rescheduled" &&
                             visit.proposedDate && (
